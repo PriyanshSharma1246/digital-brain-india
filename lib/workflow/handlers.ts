@@ -483,6 +483,8 @@ export const endHandler: NodeHandler = {
 // Registration
 // ---------------------------------------------------------------------------
 
+export { agentHandler } from "./handlers/orchestratorHandler";
+
 export function registerDefaultHandlers(registry: {
   register: (type: string, handler: NodeHandler) => void;
 }): void {
@@ -490,6 +492,8 @@ export function registerDefaultHandlers(registry: {
   registry.register("RAG", ragHandler);
   registry.register("CONNECTOR", connectorHandler);
   registry.register("LLM", llmHandler);
+  // AGENT is registered by lib/workflow/registry.ts so the orchestrator handler
+  // wiring is explicit at the registry layer (see Phase 12.3).
   registry.register("MEMORY", memoryHandler);
   registry.register("CONDITION", conditionHandler);
   registry.register("END", endHandler);

@@ -89,19 +89,75 @@ export default function NodeEditor({ node, onUpdate }: Props) {
               />
             </Field>
             {data.nodeType === "agent" && (
-              <Field label="Temperature">
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={data.temperature ?? 0.7}
-                  onChange={(e) =>
-                    set({ temperature: Number(e.target.value) || undefined })
-                  }
-                />
-              </Field>
+              <>
+                <Field label="Agent Role">
+                  <select
+                    className={inputClass}
+                    value={data.role ?? "executor"}
+                    onChange={(e) =>
+                      set({
+                        role: e.target.value as WorkflowNodeData["role"],
+                      })
+                    }
+                  >
+                    <option value="orchestrator">Full Multi-Agent Pipeline</option>
+                    <option value="planner">Planner</option>
+                    <option value="researcher">Researcher</option>
+                    <option value="executor">Executor</option>
+                    <option value="reviewer">Reviewer</option>
+                    <option value="responder">Responder</option>
+                  </select>
+                </Field>
+                <Field label="Model (optional)">
+                  <input
+                    className={inputClass}
+                    value={data.model ?? ""}
+                    onChange={(e) => set({ model: e.target.value || undefined })}
+                    placeholder="e.g. gemini-2.0-flash"
+                  />
+                </Field>
+                <Field label="Temperature">
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    value={data.temperature ?? 0.7}
+                    onChange={(e) =>
+                      set({ temperature: Number(e.target.value) || undefined })
+                    }
+                  />
+                </Field>
+                <Field label="Enable Memory">
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-300">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-700 bg-slate-800"
+                      checked={data.memoryEnabled ?? false}
+                      onChange={(e) =>
+                        set({ memoryEnabled: e.target.checked || undefined })
+                      }
+                    />
+                    Share intermediate results with other agents
+                  </label>
+                </Field>
+                <Field label="Tools (comma separated ids)">
+                  <input
+                    className={inputClass}
+                    value={data.tools?.join(", ") ?? ""}
+                    onChange={(e) =>
+                      set({
+                        tools: e.target.value
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="e.g. weather, data-gov"
+                  />
+                </Field>
+              </>
             )}
           </>
         )}

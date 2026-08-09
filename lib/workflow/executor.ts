@@ -72,6 +72,39 @@ function buildInputMap(outputs: Map<string, NodeOutput>): Record<string, unknown
   return merged;
 }
 
+/**
+ * Phase 12.3 — Event → workflow log bridge.
+ *
+ * Handlers may expose granular execution events (e.g. orchestration phases)
+ * through `NodeOutput.output.events`. The executor converts them into the run's
+ * execution log stream, which `lib/workflow/engine.ts` persists through the
+ * existing `WorkflowExecutionLog` mechanism for the execution dashboard.
+ */
+function collectEventLogs(result: NodeOutput): {
+  level: string;
+  message: string;
+  metadata?: Record<string, unknown>;
+}[] {
+  const raw = (result.output as Record<string, unknown> | undefined)?.events;
+  if (!Array.isArray(raw)) return [];
+
+  const logs: { level: string; message: string; metadata?: Record<string, unknown> }[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    if (typeof e.message !== "string") continue;
+    const level = e.level === "error" ? "error" : "info";
+    logs.push({
+      level,
+      message: e.message,
+      ...(e.metadata && typeof e.metadata === "object"
+        ? { metadata: e.metadata as Record<string, unknown> }
+        : {}),
+    });
+  }
+  return logs;
+}
+
 export async function executeWorkflowDefinition(
   definition: WorkflowDefinition,
   context: WorkflowContext
@@ -121,7 +154,28 @@ export async function executeWorkflowDefinition(
       const result = await handler.execute(context, node, input ? [input] : []);
       outputs.push(result);
       nodeOutputs.set(nodeId, result);
-      logs.push({ level: "info", message: `Node ${nodeId} completed`, metadata: { nodeId, success: result.success } });
+
+      // Phase 12.3 — events exposed by the handler (e.g. orchestration phases)
+      // become the node's execution log entries so the dashboard can display
+      // per-agent activity. Nodes without events keep the generic log line.
+      const eventLogs = collectEventLogs(result);
+      if (eventLogs.length > 0) {
+        const hasErrorEvent = eventLogs.some((l) => l.level === "error");
+        for (const ev of eventLogs) logs.push(ev);
+        if (!result.success && !hasErrorEvent) {
+          logs.push({
+            level: "error",
+            message: `Node ${nodeId} failed`,
+            metadata: { nodeId, success: false },
+          });
+        }
+      } else {
+        logs.push({
+          level: result.success ? "info" : "error",
+          message: result.success ? `Node ${nodeId} completed` : `Node ${nodeId} failed`,
+          metadata: { nodeId, success: result.success },
+        });
+      }
 
       if (result.output?.tokensUsed) {
         totalTokens += Number(result.output.tokensUsed);

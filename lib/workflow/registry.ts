@@ -12,6 +12,7 @@
 import { NodeHandler } from "./types";
 import { logEvent } from "@/lib/logger";
 import { registerDefaultHandlers } from "./handlers";
+import { agentHandler } from "./handlers/orchestratorHandler";
 
 class WorkflowRegistry {
   private handlers: Map<string, NodeHandler> = new Map();
@@ -49,6 +50,12 @@ export const workflowRegistry = new WorkflowRegistry();
 
 // Register all built-in handlers on module load.
 registerDefaultHandlers(workflowRegistry);
+
+// Phase 12.3 — AGENT nodes route through the multi-agent orchestrator. The
+// handler is registered here (explicitly) instead of inside
+// registerDefaultHandlers so the orchestrator mapping is visible at the
+// registry layer while the existing LLM registration stays untouched.
+workflowRegistry.register("AGENT", agentHandler);
 
 export default workflowRegistry;
 

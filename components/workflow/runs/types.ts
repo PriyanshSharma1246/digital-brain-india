@@ -46,6 +46,12 @@ export interface ExecutionStep {
   /** Duration in milliseconds when derivable, otherwise null. */
   duration?: number | null;
   error?: string | null;
+  /** Phase 12.3 — optional orchestration role for expanded agent steps. */
+  agentRole?: string;
+  /** Phase 12.3 — optional agent id from orchestration events. */
+  agentId?: string;
+  /** Phase 12.3 — result summary carried by the latest orchestration event. */
+  summary?: string;
 }
 
 /** A single execution log entry (WorkflowExecutionLog model). */
@@ -102,6 +108,7 @@ export function normalizeLevel(raw: string | null | undefined): LogLevel {
 export const NODE_TYPE_LABEL: Record<string, string> = {
   CHAT: "Trigger",
   LLM: "AI Agent",
+  AGENT: "Multi-Agent",
   RAG: "RAG",
   CONNECTOR: "Tool",
   END: "Output",
@@ -136,57 +143,106 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${m}m ${rem}s`;
 }
 
-function msBetween(a: string, b: string): number | null {
-  const da = new Date(a).getTime();
-  const db = new Date(b).getTime();
-  if (Number.isNaN(da) || Number.isNaN(db)) return null;
-  return Math.max(0, db - da);
+function msBetween(a: number, b: number): number | null {
+  return Math.max(0, b - a);
+}
+
+/**
+ * Resolves the epoch-millisecond timestamp of a log entry. Orchestration
+ * events carry their own `metadata.timestamp` (ms since epoch); regular
+ * workflow logs fall back to the persisted `timestamp` column.
+ */
+function logTime(log: ExecutionLog): number | null {
+  const meta = log.metadata?.timestamp;
+  if (typeof meta === "number" && !Number.isNaN(meta)) return meta;
+  const parsed = new Date(log.timestamp).getTime();
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/** Converts an epoch-millisecond value to an ISO string for display. */
+function toIso(ms: number | null): string | null {
+  if (ms == null || Number.isNaN(ms)) return null;
+  return new Date(ms).toISOString();
 }
 
 /**
  * Derives ordered execution steps for the timeline from a run's logs plus the
  * workflow's node metadata. Steps without any log entry are marked PENDING.
  * Status for a node with an error log is FAILED (carrying the error message).
+ *
+ * Phase 12.3 — AGENT nodes are expanded into one step per orchestration role
+ * when logs carry `agentRole` metadata.
  */
 export function deriveSteps(run: WorkflowRun | null, nodes: RunNodeMeta[]): ExecutionStep[] {
   if (!run || nodes.length === 0) return [];
 
-  const stamps = new Map<string, string[]>();
-  const fail = new Map<string, string>();
-  const done = new Set<string>();
+  // Group logs by (nodeId, agentRole) when agentRole is present.
+  const groups = new Map<string, { logs: ExecutionLog[]; nodeId: string; agentRole?: string }>();
 
   for (const log of run.logs ?? []) {
     const nodeId = log.metadata?.nodeId;
     if (typeof nodeId !== "string" || nodeId.length === 0) continue;
 
-    const arr = stamps.get(nodeId) ?? [];
-    arr.push(log.timestamp);
-    stamps.set(nodeId, arr);
+    const agentRole = typeof log.metadata?.agentRole === "string" ? log.metadata.agentRole : undefined;
+    const key = agentRole ? `${nodeId}:${agentRole}` : nodeId;
 
-    if ((log.level === "error" || log.level === "warn") && !fail.has(nodeId)) {
-      fail.set(nodeId, log.message);
-    } else if (log.level === "info" && !fail.has(nodeId)) {
-      done.add(nodeId);
+    const entry = groups.get(key) ?? { logs: [] as ExecutionLog[], nodeId, agentRole };
+    entry.logs.push(log);
+    groups.set(key, entry);
+  }
+
+  const steps: ExecutionStep[] = [];
+
+  for (const node of nodes) {
+    const nodeGroups = Array.from(groups.values()).filter((g) => g.nodeId === node.id);
+
+    if (nodeGroups.length === 0) {
+      steps.push({
+        id: node.id,
+        nodeId: node.id,
+        name: node.name || node.id,
+        type: displayNodeType(node.type),
+        status: "PENDING",
+        startedAt: null,
+        finishedAt: null,
+        duration: null,
+        error: null,
+      });
+      continue;
+    }
+
+    for (const group of nodeGroups) {
+      const logs = group.logs;
+      const times = logs.map(logTime).filter((t): t is number => t !== null);
+      const startedAtMs = times[0] ?? null;
+      const finishedAtMs = times.length > 1 ? times[times.length - 1] ?? startedAtMs : times[0] ?? null;
+      const failLog = logs.find((l) => l.level === "error" || l.level === "warn");
+      const status: StepStatus = failLog ? "FAILED" : "COMPLETED";
+      // The latest event's result summary (e.g. the agent's short output).
+      const lastSummary = [...logs]
+        .reverse()
+        .map((l) => l.metadata?.resultSummary)
+        .find((v): v is string => typeof v === "string" && v.length > 0);
+
+      steps.push({
+        id: group.agentRole ? `${node.id}-${group.agentRole}` : node.id,
+        nodeId: node.id,
+        name: group.agentRole
+          ? `${NODE_TYPE_LABEL["AGENT"] ?? "Agent"}: ${group.agentRole}`
+          : node.name || node.id,
+        type: group.agentRole ? "AGENT" : displayNodeType(node.type),
+        status,
+        startedAt: toIso(startedAtMs),
+        finishedAt: toIso(finishedAtMs),
+        duration:
+          startedAtMs != null && finishedAtMs != null ? msBetween(startedAtMs, finishedAtMs) : null,
+        error: failLog?.message ?? null,
+        agentRole: group.agentRole,
+        agentId: (logs[0]?.metadata?.agentId as string | undefined) ?? group.agentRole,
+        summary: lastSummary,
+      });
     }
   }
 
-  return nodes.map((n) => {
-    const ts = stamps.get(n.id) ?? [];
-    const startedAt = ts[0] ?? null;
-    const finishedAt = ts[ts.length - 1] ?? null;
-    const isFailed = fail.has(n.id);
-    const status: StepStatus = isFailed ? "FAILED" : done.has(n.id) ? "COMPLETED" : "PENDING";
-
-    return {
-      id: n.id,
-      nodeId: n.id,
-      name: n.name || n.id,
-      type: displayNodeType(n.type),
-      status,
-      startedAt,
-      finishedAt,
-      duration: startedAt && finishedAt ? msBetween(startedAt, finishedAt) : null,
-      error: isFailed ? fail.get(n.id) ?? null : null,
-    };
-  });
+  return steps;
 }

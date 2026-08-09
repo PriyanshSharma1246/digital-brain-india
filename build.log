@@ -1,27 +1,25 @@
-
-> digital-brain-india@0.1.0 build
-> next build
-
 ▲ Next.js 16.2.11 (Turbopack)
 - Environments: .env.local, .env
 
   Creating an optimized production build ...
-✓ Compiled successfully in 28.0s
+✓ Compiled successfully in 39.5s
   Running TypeScript ...
-  Finished TypeScript in 19.6s ...
+  Finished TypeScript in 34.2s ...
   Collecting page data using 3 workers ...
-  Generating static pages using 3 workers (0/27) ...
-  Generating static pages using 3 workers (6/27) 
-  Generating static pages using 3 workers (13/27) 
-  Generating static pages using 3 workers (20/27) 
-✓ Generating static pages using 3 workers (27/27) in 1110ms
+  Generating static pages using 3 workers (0/31) ...
+  Generating static pages using 3 workers (7/31) 
+  Generating static pages using 3 workers (15/31) 
+  Generating static pages using 3 workers (23/31) 
+✓ Generating static pages using 3 workers (31/31) in 1809ms
   Finalizing page optimization ...
 
 Route (app)
 ┌ ○ /
 ├ ○ /_not-found
+├ ƒ /admin/connectors
 ├ ƒ /admin/knowledge
 ├ ○ /agriculture
+├ ƒ /api/admin/connectors
 ├ ƒ /api/admin/knowledge
 ├ ƒ /api/admin/knowledge/[id]
 ├ ƒ /api/admin/knowledge/[id]/reindex
@@ -37,8 +35,12 @@ Route (app)
 ├ ƒ /api/conversations
 ├ ƒ /api/conversations/[id]
 ├ ƒ /api/conversations/[id]/messages
+├ ƒ /api/health
 ├ ƒ /api/knowledge
 ├ ƒ /api/live
+├ ƒ /api/workflows
+├ ƒ /api/workflows/[id]
+├ ƒ /api/workflows/[id]/run
 ├ ƒ /chat
 ├ ○ /dashboard
 ├ ○ /education
@@ -49,9 +51,13 @@ Route (app)
 ├ ƒ /knowledge
 ├ ○ /login
 ├ ƒ /profile
-└ ○ /register
+├ ○ /register
+├ ƒ /workflows/[id]/runs
+└ ○ /workflows/builder
 
 
 ○  (Static)   prerendered as static content
 ƒ  (Dynamic)  server-rendered on demand
 
+
+C:\Users\hello\Desktop\digital-brain-india.worktrees\ai-workflow-engine-implementation>

@@ -5,7 +5,10 @@ export type NodeType =
   | "LLM"
   | "MEMORY"
   | "CONDITION"
-  | "END";
+  | "END"
+  | "AGENT";
+
+import type { AgentRole } from "@/lib/agents/orchestration";
 
 /** Valid workflow statuses. */
 export type WorkflowStatus = "draft" | "active" | "archived";
@@ -69,6 +72,34 @@ export type NodeHandler = {
   execute: (context: WorkflowContext, node: WorkflowNode, inputs: Record<string, unknown>[]) => Promise<NodeOutput>;
   validate?: (node: WorkflowNode) => boolean;
 };
+
+/**
+ * Phase 12.3 — dashboard-compatible execution event log.
+ *
+ * Handlers that emit granular events (e.g. the multi-agent orchestrator) put
+ * these into `NodeOutput.output.events`. The executor bridges them into the
+ * run's `ExecutionResult.logs` stream, which the engine persists through the
+ * existing `WorkflowExecutionLog` mechanism so the execution dashboard can
+ * display per-phase activity (status, timestamps, duration, errors, role).
+ */
+export interface WorkflowEventLog {
+  /** Severity — "error" when the underlying event failed, otherwise "info". */
+  level: "info" | "error";
+  /** Human-readable event summary. */
+  message: string;
+  /** Epoch-millisecond timestamp of the underlying event when available. */
+  timestamp?: number;
+  /** Structured metadata persisted alongside the log entry. */
+  metadata: {
+    nodeId: string;
+    agentId?: string;
+    agentRole?: string;
+    eventType?: string;
+    status?: string;
+    resultSummary?: string;
+    [key: string]: unknown;
+  };
+}
 
 /** Configuration consumed by the CHAT handler. */
 export interface ChatNodeConfig {
@@ -150,4 +181,20 @@ export interface EndNodeConfig {
   resultKey?: string;
   /** Template string describing the output (defaults to last upstream output). Supports ${var} interpolation. */
   template?: string;
+}
+
+/** Configuration consumed by the AGENT (orchestrator) handler. */
+export interface AgentNodeConfig {
+  /** The prompt/objective to send through the multi-agent pipeline. Supports ${var} interpolation. */
+  prompt: string;
+  /** Which orchestration role to run (full pipeline when "orchestrator"). */
+  role?: AgentRole | "orchestrator";
+  /** Model override for this orchestration run. */
+  model?: string;
+  /** Sampling temperature. */
+  temperature?: number;
+  /** Enable shared memory between orchestration steps. */
+  memoryEnabled?: boolean;
+  /** Tool ids this orchestration may invoke. */
+  tools?: string[];
 }

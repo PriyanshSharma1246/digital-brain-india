@@ -33,21 +33,22 @@ export default function ExecutionTimeline({ steps }: Props) {
       {steps.map((step) => {
         const meta = STATUS_ICON[step.status] ?? STATUS_ICON.PENDING;
         const Icon = meta.icon;
+        const isAgentStep = step.type === "AGENT";
         return (
-          <li key={step.id} className="relative">
+          <li key={step.id} className={isAgentStep ? "ml-4" : ""}>
             <span
               className={`absolute -left-[27px] top-3 flex h-5 w-5 items-center justify-center rounded-full border border-slate-700 bg-slate-900 ${meta.classes}`}
             >
               <Icon size={13} />
             </span>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className={`rounded-xl border bg-slate-900/60 p-3 ${isAgentStep ? "border-emerald-800/60" : "border-slate-800"}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-slate-100">{step.name}</span>
-                <span className="rounded-md border border-slate-700 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${isAgentStep ? "border-emerald-700/60 bg-emerald-900/30 text-emerald-300" : "border-slate-700 bg-slate-800/70 text-slate-400"}`}>
                   {step.status}
                 </span>
-                <span className="rounded-md bg-slate-800/40 px-1.5 py-0.5 text-[10px] text-slate-500">
+                <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${isAgentStep ? "bg-emerald-900/20 text-emerald-400" : "bg-slate-800/40 text-slate-500"}`}>
                   {NODE_TYPE_LABEL[step.type] ?? step.type}
                 </span>
                 {step.duration != null && step.duration >= 0 && (
@@ -61,6 +62,12 @@ export default function ExecutionTimeline({ steps }: Props) {
                 <span>Start {formatDateTime(step.startedAt)}</span>
                 <span>End {formatDateTime(step.finishedAt)}</span>
               </div>
+
+              {step.summary && (
+                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-400">
+                  {step.summary}
+                </p>
+              )}
 
               {step.error && (
                 <p className="mt-2 whitespace-pre-wrap rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-300">

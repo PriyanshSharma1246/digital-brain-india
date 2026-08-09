@@ -40,6 +40,12 @@ const modules = [
     icon: "💰",
     href: "/finance",
   },
+  {
+    title: "Workflow Builder",
+    description: "Visual AI workflow automation",
+    icon: "⚡",
+    href: "/workflows/builder",
+  },
 ];
 
 export default function DashboardPage() {

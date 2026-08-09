@@ -19,7 +19,7 @@ export type BuilderNodeType = "trigger" | "agent" | "rag" | "tool" | "output";
 /** Maps a builder node type to the backend workflow engine node type. */
 export const BACKEND_TYPE: Record<BuilderNodeType, string> = {
   trigger: "CHAT",
-  agent: "LLM",
+  agent: "AGENT",
   rag: "RAG",
   tool: "CONNECTOR",
   output: "END",
@@ -29,6 +29,7 @@ export const BACKEND_TYPE: Record<BuilderNodeType, string> = {
 export const UI_TYPE: Record<string, BuilderNodeType> = {
   CHAT: "trigger",
   LLM: "agent",
+  AGENT: "agent",
   RAG: "rag",
   CONNECTOR: "tool",
   END: "output",
@@ -45,6 +46,33 @@ export interface WorkflowNodeData {
   connector?: string;
   template?: string;
   resultKey?: string;
+  /** Phase 12.3 — Multi-agent role for AI Agent nodes ("orchestrator" = full pipeline). */
+  role?: "planner" | "researcher" | "executor" | "reviewer" | "responder" | "orchestrator";
+  /** Model identifier override for this agent. */
+  model?: string;
+  /** Enable shared memory for this agent step. */
+  memoryEnabled?: boolean;
+  /** Tool ids this agent may call. */
+  tools?: string[];
+  /** Preserved backend node type for round-tripping (e.g. "LLM" vs "AGENT"). */
+  backendType?: string;
+}
+
+/** The orchestration roles selectable in the builder for an agent node. */
+export const AGENT_ROLES = [
+  "planner",
+  "researcher",
+  "executor",
+  "reviewer",
+  "responder",
+  "orchestrator",
+] as const;
+
+export type BuilderAgentRole = (typeof AGENT_ROLES)[number];
+
+/** Guards a persisted configuration value against a valid agent role. */
+export function isAgentRole(value: unknown): value is BuilderAgentRole {
+  return typeof value === "string" && (AGENT_ROLES as readonly string[]).includes(value);
 }
 
 export interface NodeMeta {
@@ -72,6 +100,7 @@ export function defaultNodeData(nodeType: BuilderNodeType): WorkflowNodeData {
         nodeType,
         prompt: "Review the retrieved context and produce a clear, helpful answer.",
         temperature: 0.7,
+        role: "executor",
       };
     case "rag":
       return { label: "RAG", nodeType, query: "Retrieve relevant knowledge", topK: 5 };
@@ -112,6 +141,12 @@ export function toBackendConfig(data: WorkflowNodeData): Record<string, unknown>
       return {
         prompt: data.prompt ?? "",
         ...(data.temperature != null ? { temperature: data.temperature } : {}),
+        // Field name matches the backend AgentNodeConfig.role consumed by the
+        // orchestratorHandler (never "agentRole").
+        ...(data.role ? { role: data.role } : {}),
+        ...(data.model ? { model: data.model } : {}),
+        ...(data.memoryEnabled != null ? { memoryEnabled: data.memoryEnabled } : {}),
+        ...(data.tools && data.tools.length > 0 ? { tools: data.tools } : {}),
       };
     case "rag":
       return { query: data.query ?? "", topK: data.topK ?? 5 };
@@ -129,7 +164,8 @@ export function toBackendConfig(data: WorkflowNodeData): Record<string, unknown>
 export function toBackendNodes(nodes: RFNode[]): BackendNode[] {
   return nodes.map((n) => {
     const data = (n.data ?? {}) as WorkflowNodeData;
-    const backendType = BACKEND_TYPE[data.nodeType] ?? String(n.type);
+    // Preserve the original backend type for round-tripping (LLM vs AGENT).
+    const backendType = data.backendType ?? BACKEND_TYPE[data.nodeType] ?? String(n.type);
     return {
       id: n.id,
       type: backendType,
@@ -160,6 +196,17 @@ export function fromBackendNode(n: BackendNode): RFNode {
     connector: typeof cfg.connector === "string" ? cfg.connector : undefined,
     template: typeof cfg.template === "string" ? cfg.template : undefined,
     resultKey: typeof cfg.resultKey === "string" ? cfg.resultKey : undefined,
+    // Accept both `role` (current AgentNodeConfig field) and `agentRole`
+    // (legacy key emitted by earlier builds) for forward compatibility.
+    role: isAgentRole(cfg.role)
+      ? cfg.role
+      : isAgentRole(cfg.agentRole)
+        ? cfg.agentRole
+        : undefined,
+    model: typeof cfg.model === "string" ? cfg.model : undefined,
+    memoryEnabled: typeof cfg.memoryEnabled === "boolean" ? cfg.memoryEnabled : undefined,
+    tools: Array.isArray(cfg.tools) ? (cfg.tools as string[]) : undefined,
+    backendType: n.type,
   };
   return {
     id: n.id,
