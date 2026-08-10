@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { validateWorkflow } from "./validator";
 import { executeWorkflowDefinition } from "./executor";
 import { WorkflowDefinition } from "./types";
+import { loadWorkflowVersionDefinition, workflowRowToDefinition } from "./versioning";
 import { logEvent, logError } from "@/lib/logger";
 
 /** Loads a workflow definition (with nodes + edges) from the database. */
@@ -11,31 +12,15 @@ export async function loadWorkflowById(id: string) {
     include: { nodes: true, edges: true },
   });
   if (!wf) return null;
-  const def: WorkflowDefinition = {
-    id: wf.id,
-    name: wf.name,
-    description: wf.description ?? undefined,
-    ownerId: wf.ownerId,
-    status: wf.status,
-    nodes: wf.nodes.map((n) => ({
-      id: n.id,
-      workflowId: n.workflowId,
-      name: n.name ?? null,
-      type: n.type,
-      positionX: n.positionX ?? 0,
-      positionY: n.positionY ?? 0,
-      configuration: (n.configuration as Record<string, unknown> | null) ?? null,
-    })),
-    edges: wf.edges.map((e) => ({
-      id: e.id,
-      workflowId: e.workflowId,
-      sourceNode: e.sourceNode,
-      targetNode: e.targetNode,
-      condition: e.condition ?? null,
-    })),
-  };
-  return def;
+  return workflowRowToDefinition(wf);
 }
+
+export type ExecuteWorkflowOptions = {
+  /** Pin the run to a saved workflow version snapshot instead of the live
+   *  definition. Past runs remain reproducible even after the live state
+   *  changes. */
+  version?: number;
+};
 
 /**
  * Validates and executes a workflow by id.
@@ -43,16 +28,24 @@ export async function loadWorkflowById(id: string) {
  * @param workflowId  The workflow to execute.
  * @param userId      The authenticated user (used by handlers that need session context).
  * @param input       Optional JSON input variables injected into the workflow context.
+ * @param options     Phase 13.1 — `version` pins the run to a saved snapshot.
  */
 export async function executeWorkflow(
   workflowId: string,
   userId?: string,
-  input?: Record<string, unknown>
+  input?: Record<string, unknown>,
+  options: ExecuteWorkflowOptions = {}
 ) {
-  const def = await loadWorkflowById(workflowId);
+  const pinnedVersion = options.version;
+  const def =
+    pinnedVersion == null
+      ? await loadWorkflowById(workflowId)
+      : await loadWorkflowVersionDefinition(workflowId, pinnedVersion);
   if (!def) {
     throw new Error("Workflow not found");
   }
+
+  const versionNumber = pinnedVersion ?? def.version ?? 1;
 
   const validation = validateWorkflow(def);
   if (validation.length > 0) {
@@ -60,6 +53,7 @@ export async function executeWorkflow(
     const run = await prisma.workflowRun.create({
       data: {
         workflowId,
+        version: versionNumber,
         status: "failed",
         startedAt: new Date(),
         finishedAt: new Date(),
@@ -74,7 +68,7 @@ export async function executeWorkflow(
       });
     }
 
-    logError("Workflow validation failed", { workflowId, errors: validation });
+    logError("Workflow validation failed", { workflowId, version: versionNumber, errors: validation });
     return { runId: run.id, success: false, errors: validation };
   }
 
@@ -82,6 +76,7 @@ export async function executeWorkflow(
   const run = await prisma.workflowRun.create({
     data: {
       workflowId,
+      version: versionNumber,
       status: "running",
       startedAt: new Date(),
       input: input == null ? undefined : JSON.parse(JSON.stringify(input)),
@@ -130,11 +125,11 @@ export async function executeWorkflow(
       },
     });
 
-    logEvent("info", "Workflow run completed", { workflowId, runId: run.id });
+    logEvent("info", "Workflow run completed", { workflowId, runId: run.id, version: versionNumber });
     return { runId: run.id, success: true, outputs: result.outputs, output: finalOutput };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logError("Workflow execution failed", { workflowId, error: message });
+    logError("Workflow execution failed", { workflowId, version: versionNumber, error: message });
     await prisma.workflowRun.update({
       where: { id: run.id },
       data: { status: "failed", finishedAt: new Date(), error: message },

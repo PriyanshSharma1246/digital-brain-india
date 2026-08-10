@@ -1,0 +1,260 @@
+
+> digital-brain-india@0.1.0 test
+> jest
+
+PASS lib/workflow/__tests__/registry.test.ts (21.307 s)
+  Workflow registry
+    √ has default node types registered (20 ms)
+    √ has AGENT node type registered (1 ms)
+    √ AGENT resolves to orchestratorHandler (1 ms)
+    √ LLM resolves to llmHandler (1 ms)
+    √ AGENT and LLM handlers are distinct implementations (3 ms)
+    √ LLM node does not invoke the orchestrator (backward compatibility) (2 ms)
+
+  console.error
+    {"level":"error","message":"Workflow w1 validation failed","context":{"errors":[{"message":"Edge e1 references missing target node n2"},{"message":"Workflow must have at least one END node"}]}}
+
+    [0m [90m 13 |[39m [36mexport[39m [36mfunction[39m logEvent(level[33m:[39m [33mLogLevel[39m[33m,[39m message[33m:[39m string[33m,[39m context[33m?[39m[33m:[39m [33mRecord[39m[33m<[39m[33mstring[39m[33m,[39m unknown[33m>[39m) {
+     [90m 14 |[39m   [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m!==[39m [32m"production"[39m) {
+    [31m[1m>[22m[39m[90m 15 |[39m     console[level](formatEntry({ level[33m,[39m message[33m,[39m context }))[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 16 |[39m     [36mreturn[39m[33m;[39m
+     [90m 17 |[39m   }
+     [90m 18 |[39m[0m
+
+      at logEvent (lib/logger.ts:15:19)
+      at logEvent (lib/logger.ts:23:3)
+      at validateWorkflow (lib/workflow/validator.ts:103:16)
+      at Object.<anonymous> (lib/workflow/__tests__/validator.test.ts:7:36)
+
+PASS lib/agents/orchestration/__tests__/orchestrator.test.ts (21.417 s)
+  orchestrator
+    √ derivePlanSteps extracts non-empty lines (22 ms)
+    √ runs the full pipeline and returns a successful result (21 ms)
+    √ stops on first failure and reports the error (4 ms)
+    √ passes context between agents (previous output included) (5 ms)
+    √ supports single-step mode when role is provided (2 ms)
+    √ handles LLM returning empty text gracefully (1 ms)
+
+  console.warn
+    {"level":"warn","message":"Workflow w1 has orphaned nodes","context":{"orphaned":["n1","n1"]}}
+
+    [0m [90m 13 |[39m [36mexport[39m [36mfunction[39m logEvent(level[33m:[39m [33mLogLevel[39m[33m,[39m message[33m:[39m string[33m,[39m context[33m?[39m[33m:[39m [33mRecord[39m[33m<[39m[33mstring[39m[33m,[39m unknown[33m>[39m) {
+     [90m 14 |[39m   [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m!==[39m [32m"production"[39m) {
+    [31m[1m>[22m[39m[90m 15 |[39m     console[level](formatEntry({ level[33m,[39m message[33m,[39m context }))[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 16 |[39m     [36mreturn[39m[33m;[39m
+     [90m 17 |[39m   }
+     [90m 18 |[39m[0m
+
+      at logEvent (lib/logger.ts:15:19)
+      at validateWorkflow (lib/workflow/validator.ts:44:13)
+      at Object.<anonymous> (lib/workflow/__tests__/validator.test.ts:14:36)
+
+  console.error
+    {"level":"error","message":"Workflow w1 validation failed","context":{"errors":[{"message":"Duplicate node id n1"},{"message":"Workflow must have at least one END node"}]}}
+
+    [0m [90m 13 |[39m [36mexport[39m [36mfunction[39m logEvent(level[33m:[39m [33mLogLevel[39m[33m,[39m message[33m:[39m string[33m,[39m context[33m?[39m[33m:[39m [33mRecord[39m[33m<[39m[33mstring[39m[33m,[39m unknown[33m>[39m) {
+     [90m 14 |[39m   [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m!==[39m [32m"production"[39m) {
+    [31m[1m>[22m[39m[90m 15 |[39m     console[level](formatEntry({ level[33m,[39m message[33m,[39m context }))[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 16 |[39m     [36mreturn[39m[33m;[39m
+     [90m 17 |[39m   }
+     [90m 18 |[39m[0m
+
+      at logEvent (lib/logger.ts:15:19)
+      at logEvent (lib/logger.ts:23:3)
+      at validateWorkflow (lib/workflow/validator.ts:103:16)
+      at Object.<anonymous> (lib/workflow/__tests__/validator.test.ts:14:36)
+
+  console.error
+    {"level":"error","message":"Workflow w1 validation failed","context":{"errors":[{"message":"Workflow must have at least one END node"},{"message":"Cycle detected: a -> b -> a"}]}}
+
+    [0m [90m 13 |[39m [36mexport[39m [36mfunction[39m logEvent(level[33m:[39m [33mLogLevel[39m[33m,[39m message[33m:[39m string[33m,[39m context[33m?[39m[33m:[39m [33mRecord[39m[33m<[39m[33mstring[39m[33m,[39m unknown[33m>[39m) {
+     [90m 14 |[39m   [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m!==[39m [32m"production"[39m) {
+    [31m[1m>[22m[39m[90m 15 |[39m     console[level](formatEntry({ level[33m,[39m message[33m,[39m context }))[33m;[39m
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 16 |[39m     [36mreturn[39m[33m;[39m
+     [90m 17 |[39m   }
+     [90m 18 |[39m[0m
+
+      at logEvent (lib/logger.ts:15:19)
+      at logEvent (lib/logger.ts:23:3)
+      at validateWorkflow (lib/workflow/validator.ts:103:16)
+      at Object.<anonymous> (lib/workflow/__tests__/validator.test.ts:24:36)
+
+PASS lib/workflow/__tests__/validator.test.ts (21.469 s)
+  Workflow validator
+    √ detects missing nodes referenced by edges (174 ms)
+    √ detects duplicate node ids (13 ms)
+    √ detects simple cycle (6 ms)
+
+PASS lib/connectors/persistence.test.ts
+  persistence
+    persistHealthLog
+      √ creates a health log row (best-effort) (4 ms)
+      √ swallows DB errors without throwing (2 ms)
+    getHealthHistorySummary
+      √ aggregates persisted history (4 ms)
+      √ returns null on DB failure (2 ms)
+
+PASS lib/workflow/__tests__/versioning.test.ts
+  Phase 13.1 - snapshot transforms
+    √ workflowRowToDefinition maps a row + attaches workflowId (5 ms)
+    √ snapshotDefinition strips workflowId (2 ms)
+    √ buildWorkflowDefinition re-attaches workflowId + version (1 ms)
+  Phase 13.1 - version numbering
+    √ computeNextVersion starts at 1 (1 ms)
+    √ computeNextVersion bumps past the max (1 ms)
+  Phase 13.1 - snapshot equality is order-independent
+    √ equal regardless of node/edge order (47 ms)
+    √ differing configuration is not equal
+  Phase 13.1 - diffWorkflowDefinitions
+    √ identical => empty diff (9 ms)
+    √ adding a node => addedNodes (8 ms)
+    √ removing a node => removedNodes (1 ms)
+    √ configuration change => modifiedNodes.configuration (1 ms)
+    √ name change => modifiedNodes.name (1 ms)
+    √ edge target change => modifiedEdges.targetNode (3 ms)
+    √ adding an edge => addedEdges (1 ms)
+  Phase 13.1 - createWorkflowVersionIfChanged
+    √ not-found when workflow missing (2 ms)
+    √ unchanged when snapshot matches current (3 ms)
+    √ created when definition differs (3 ms)
+  Phase 13.1 - createWorkflowVersion
+    √ computes next version and persists snapshot (1 ms)
+
+PASS lib/connectors/health.test.ts
+  health
+    √ seeds a fresh health snapshot (5 ms)
+    √ returns the same snapshot on repeated seed (1 ms)
+    √ returns undefined for an unknown connector (1 ms)
+    √ returns all seeded snapshots (39 ms)
+
+PASS lib/workflow/__tests__/orchestratorHandler.test.ts
+  agentHandler
+    √ validates that prompt is present (3 ms)
+    √ invokes orchestrate with correct options (6 ms)
+    √ interpolates prompt variables from workflow inputs (1 ms)
+    √ returns agent metadata in output (2 ms)
+    √ handles orchestration failure (1 ms)
+    √ maps orchestration events to workflow logs, skipping HANDOFF (8 ms)
+    √ configures tool execution through the shared tool registry (4 ms)
+    √ falls back gracefully when a tool is not found (2 ms)
+    √ logs and propagates handler exceptions as failed NodeOutput (2 ms)
+    √ exposes per-agent metadata from the orchestration result (5 ms)
+
+PASS lib/connectors/connectors.test.ts
+  built-in connectors
+    √ returns a disclosed mock fallback for agriculture when its upstream fails (5 ms)
+    √ returns a disclosed mock fallback for data-gov when its upstream fails (2 ms)
+    √ returns a disclosed mock fallback for employment when its upstream fails (2 ms)
+    √ returns a disclosed mock fallback for government-schemes when its upstream fails (1 ms)
+    √ returns a disclosed mock fallback for weather when its upstream fails (2 ms)
+
+PASS components/workflow/versions/__tests__/versionTypes.test.ts
+  Phase 13.1 - toVersionListItem
+    √ maps record fields and counts nodes/edges (5 ms)
+    √ guards against missing definition (1 ms)
+  Phase 13.1 - versionLabel
+    √ current version => (current) (1 ms)
+    √ different from current => plain vX (1 ms)
+    √ no current => plain vX (1 ms)
+  Phase 13.1 - formatVersionDate
+    √ recent (<24h) => time string (106 ms)
+    √ older (>=24h) => date string (2 ms)
+  Phase 13.1 - versionSummary
+    √ uses message when present (1 ms)
+    √ defaults to Initial version for v1 (1 ms)
+    √ defaults to Updated workflow otherwise
+  Phase 13.1 - summarizeDiff
+    √ No changes when empty (1 ms)
+    √ pluralizes edits (1 ms)
+
+PASS lib/connectors/rateLimit.test.ts
+  rate limiting
+    √ uses the configured capacity and refill rate per connector (5 ms)
+
+PASS components/workflow/__tests__/types.test.ts
+  workflow builder node mapping (Phase 12.3)
+    √ new agent nodes serialize as AGENT (3 ms)
+    √ AGENT serialized config carries all multi-agent fields (3 ms)
+    √ orchestrator pipeline role serializes through the config (1 ms)
+    √ AGENT backend nodes load back into the agent UI representation (2 ms)
+    √ existing LLM backend nodes keep their LLM type on round-trip (2 ms)
+    √ new agent nodes never fall back to LLM without a preserved backend type (1 ms)
+    √ legacy agentRole config key still loads for forward compatibility (2 ms)
+
+PASS lib/connectors/metrics.test.ts
+  metrics
+    √ records request, failure, latency, and uptime metrics (4 ms)
+    √ returns empty values for unknown connectors (2 ms)
+
+PASS lib/connectors/router.test.ts
+  routeConnectors
+    √ maps agents to primary connectors (3 ms)
+    √ triggers weather connector for weather keywords (1 ms)
+    √ de-duplicates connector ids (1 ms)
+    √ falls back to data-gov for unknown agents (1 ms)
+  executeConnectors
+    √ executes enabled connectors in parallel (3 ms)
+    √ skips disabled connectors (1 ms)
+  CONNECTOR_DISPLAY
+    √ defines display metadata for each connector (2 ms)
+
+PASS lib/agents/orchestration/__tests__/agentCommunication.test.ts
+  Agent communication layer
+    √ stores and retrieves intermediate results in the shared memory (2 ms)
+    √ records hand-off messages between agents (1 ms)
+    √ emits dashboard-compatible execution events in order (1 ms)
+
+--------------------------------|---------|----------|---------|---------|---------------------------
+File                            | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s         
+--------------------------------|---------|----------|---------|---------|---------------------------
+All files                       |   20.01 |     9.83 |   19.08 |   20.37 |                           
+ ai                             |    7.72 |     1.49 |       0 |    8.37 |                           
+  embeddings.ts                 |    5.17 |        0 |       0 |    5.88 | 41-128,140-164            
+  llm.ts                        |   17.14 |      5.4 |       0 |   18.75 | 37-102                    
+  promptBuilder.ts              |    5.12 |        0 |       0 |    5.55 | 86-243                    
+  rag.ts                        |   19.04 |        0 |       0 |   19.04 | 29-86                     
+  search.ts                     |     4.3 |        0 |       0 |    4.59 | 73-382                    
+ connectors                     |   33.57 |    17.79 |      40 |      35 |                           
+  agricultureConnector.ts       |      70 |    33.33 |      60 |      75 | 42-52,61                  
+  config.ts                     |       0 |        0 |       0 |       0 | 9-158                     
+  dataGovClient.ts              |   24.52 |       24 |   22.22 |   28.88 | 42-49,83,92-164,191-217   
+  dataGovConnector.ts           |      50 |    14.28 |      40 |   52.94 | 43-57,75,85-90            
+  dataGovResult.ts              |       0 |        0 |       0 |       0 | 18-29                     
+  employmentConnector.ts        |   34.69 |       16 |   44.44 |   38.46 | 28-56,98-124,140          
+  env.ts                        |      80 |    57.14 |     100 |     100 | 9-11                      
+  formatter.ts                  |       0 |        0 |       0 |       0 | 16-40                     
+  governmentSchemesConnector.ts |      70 |    33.33 |      60 |      75 | 42-52,61                  
+  health.ts                     |   35.71 |       10 |      50 |   33.96 | 66-106,131,145-173        
+  http.ts                       |       0 |        0 |       0 |       0 | 15-244                    
+  index.ts                      |       0 |      100 |     100 |       0 | 21-54                     
+  logger.ts                     |       0 |        0 |       0 |       0 | 9-49                      
+  metrics.ts                    |   91.42 |    93.75 |   85.71 |   91.17 | 86-87,103                 
+  mockHelpers.ts                |     100 |    66.66 |     100 |     100 | 35                        
+  persistence.ts                |     100 |       75 |     100 |     100 | 91-92                     
+  rateLimit.ts                  |   72.97 |    44.44 |      75 |   77.14 | 74-85,97                  
+  registry.ts                   |   11.11 |        0 |       0 |   11.11 | 19-64                     
+  router.ts                     |   93.61 |    66.66 |     100 |   97.29 | 107                       
+  scheduler.ts                  |       0 |        0 |       0 |       0 | 13-123                    
+  weatherConnector.ts           |   40.81 |      2.5 |   44.44 |    40.9 | 72-79,131-132,171-244,263 
+ planner                        |       0 |        0 |       0 |       0 |                           
+  executor.ts                   |       0 |        0 |       0 |       0 | 2-135                     
+  index.ts                      |       0 |      100 |     100 |       0 | 12-14                     
+  planner.ts                    |       0 |        0 |       0 |       0 | 2-123                     
+  synthesizer.ts                |       0 |        0 |       0 |       0 | 2-229                     
+ tools                          |    8.62 |        0 |       0 |    8.05 |                           
+  calculator.ts                 |    4.23 |        0 |       0 |     3.5 | 43-293                    
+  dateTime.ts                   |    9.43 |        0 |       0 |    8.51 | 32-121                    
+  index.ts                      |   28.57 |      100 |       0 |   35.29 | 19-24,32-34,40-41         
+  liveSearch.ts                 |      20 |        0 |       0 |   15.38 | 19-55,80                  
+  registry.ts                   |    4.34 |        0 |       0 |    4.76 | 23-68                     
+  router.ts                     |       8 |        0 |       0 |    8.33 | 50-117                    
+--------------------------------|---------|----------|---------|---------|---------------------------
+Test Suites: 14 passed, 14 total
+Tests:       88 passed, 88 total
+Snapshots:   0 total
+Time:        50.564 s
+Ran all test suites.

@@ -314,12 +314,17 @@ model Workflow {
   description String?
   ownerId     String
   status      String          @default("draft")
+  /// Phase 13.1 — current saved version number. Invariant: a
+  /// WorkflowVersion snapshot row always exists for this number and its
+  /// definition matches the live nodes/edges of the workflow.
+  version     Int             @default(1)
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  nodes WorkflowNode[]
-  edges WorkflowEdge[]
-  runs  WorkflowRun[]
+  nodes    WorkflowNode[]
+  edges    WorkflowEdge[]
+  runs     WorkflowRun[]
+  versions WorkflowVersion[]
 
   @@index([ownerId])
 }
@@ -353,6 +358,9 @@ model WorkflowRun {
   workflowId    String
   workflow      Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   status        String             @default("running")
+  /// Phase 13.1 — version of the workflow definition this run executed, so
+  /// past runs stay reproducible even after the live definition changes.
+  version       Int                @default(1)
   startedAt     DateTime           @default(now())
   finishedAt    DateTime?
   input         Json?
@@ -376,4 +384,31 @@ model WorkflowExecutionLog {
   metadata  Json?
 
   @@index([runId, timestamp])
+}
+
+/// Phase 13.1 — immutable snapshot of a workflow definition.
+///
+/// A snapshot is taken on every save (auto-version), on explicit "create
+/// version" requests, and on restore (restoring becomes a new version of
+/// record, so history stays an append-only chain of immutable states). Runs
+/// pin the version they executed so past runs remain reproducible even after
+/// the live definition changes.
+model WorkflowVersion {
+  id          String   @id @default(cuid())
+  workflowId  String
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  /// 1-based version number, unique per workflow, monotonically increasing.
+  version     Int
+  name        String
+  description String?
+  /// Short human note captured at snapshot time (e.g. "Restored from v2").
+  message     String?
+  /// Immutable snapshot of the workflow definition: `{ nodes, edges }` in the
+  /// exact backend shape consumed by the engine (lib/workflow/types.ts).
+  definition  Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([workflowId, version])
+  @@index([workflowId, createdAt])
 }

@@ -47,8 +47,13 @@ export default function WorkflowRunList({ runs, selectedRunId, onSelect }: Props
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm font-semibold text-slate-200">Run #{runNumber}</span>
+                                    <span className="text-sm font-semibold text-slate-200">Run #{runNumber}</span>
                   <RunStatusBadge status={run.status} />
+                  {run.version != null && (
+                    <span className="rounded-md bg-slate-800/80 px-2 py-0.5 text-xs font-medium text-slate-300">
+                      v{run.version}
+                    </span>
+                  )}
                   {run.error && (
                     <span className="truncate text-xs text-red-300/80" title={run.error}>
                       {run.error}
@@ -59,9 +64,10 @@ export default function WorkflowRunList({ runs, selectedRunId, onSelect }: Props
                   <span>Started {formatDateTime(run.startedAt)}</span>
                   <span>Completed {formatDateTime(run.finishedAt)}</span>
                   <span>Duration {formatDuration(run.executionTime)}</span>
-                  {typeof run.tokensUsed === "number" && run.tokensUsed > 0 && (
+                                    {typeof run.tokensUsed === "number" && run.tokensUsed > 0 && (
                     <span>{run.tokensUsed.toLocaleString()} tokens</span>
                   )}
+                  {run.version != null && <span>Executed v{run.version}</span>}
                 </div>
               </button>
             </li>

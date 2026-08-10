@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Play, Plus, Save } from "lucide-react";
+import { ArrowLeft, History, Play, Plus, Save } from "lucide-react";
 import Link from "next/link";
 
 type Props = {
@@ -9,19 +9,24 @@ type Props = {
   currentId: string | null;
   saving: boolean;
   running: boolean;
+  /** Phase 13.1 — current saved version displayed as a badge. */
+  version?: number | null;
+  /** Phase 13.1 — whether the version panel is open. */
+  versionsOpen?: boolean;
   onNameChange: (v: string) => void;
   onNew: () => void;
   onLoad: (id: string) => void;
   onSave: () => void;
   onRun: () => void;
+  onToggleVersions?: () => void;
 };
 
 const inputClass =
   "rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-blue-500";
 
 /**
- * Top toolbar for the workflow builder: workflow name, load/new/save/run
- * actions and a quick-run capability that depends on a saved workflow.
+ * Top toolbar for the workflow builder: workflow name, version badge, load/new/
+ * save/run actions and a versions toggle that opens the Phase 13.1 history panel.
  */
 export default function WorkflowToolbar({
   name,
@@ -29,11 +34,14 @@ export default function WorkflowToolbar({
   currentId,
   saving,
   running,
+  version,
+  versionsOpen,
   onNameChange,
   onNew,
   onLoad,
   onSave,
   onRun,
+  onToggleVersions,
 }: Props) {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 bg-slate-900/70 px-4">
@@ -55,6 +63,13 @@ export default function WorkflowToolbar({
           onChange={(e) => onNameChange(e.target.value)}
           placeholder="Untitled workflow"
         />
+        {/* Phase 13.1 — version badge */}
+        <span
+          className="inline-flex items-center rounded-md border border-slate-700 px-2 py-0.5 text-xs font-medium text-slate-300"
+          title="Current saved version"
+        >
+          v{version ?? 1}
+        </span>
       </div>
 
       <div className="ml-auto flex items-center gap-2">
@@ -73,6 +88,19 @@ export default function WorkflowToolbar({
             ))}
           </select>
         </label>
+
+        {/* Phase 13.1 — toggle the version history / comparison panel */}
+        <button
+          type="button"
+          onClick={onToggleVersions}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition ${
+            versionsOpen ? "bg-blue-600/20 text-blue-300" : "hover:bg-slate-800"
+          }`}
+          title="Version history"
+        >
+          <History size={16} />
+          Versions
+        </button>
 
         <button
           type="button"

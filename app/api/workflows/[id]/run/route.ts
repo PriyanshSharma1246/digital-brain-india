@@ -35,7 +35,9 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const input = body.input ?? undefined;
-    const result = await executeWorkflow(id, session.user.id, input);
+    // Phase 13.1 — optional version pins the run to a saved workflow snapshot.
+    const version = typeof body.version === "number" ? body.version : undefined;
+    const result = await executeWorkflow(id, session.user.id, input, version == null ? {} : { version });
     return NextResponse.json({ success: true, result });
   } catch (err) {
     logError("Workflow run failed", { error: err instanceof Error ? err.message : String(err) });

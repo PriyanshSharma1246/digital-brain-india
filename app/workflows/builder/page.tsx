@@ -8,6 +8,7 @@ import WorkflowCanvas, { type WorkflowCanvasHandle } from "@/components/workflow
 import NodePalette from "@/components/workflow/NodePalette";
 import NodeEditor from "@/components/workflow/NodeEditor";
 import WorkflowToolbar from "@/components/workflow/WorkflowToolbar";
+import VersionHistoryPanel from "@/components/workflow/versions/VersionHistoryPanel";
 import {
   fromBackendNode,
   fromBackendEdge,
@@ -22,6 +23,7 @@ type BackendWorkflow = {
   name: string;
   nodes: unknown[];
   edges: unknown[];
+  version?: number;
 };
 
 function WorkflowBuilderInner() {
@@ -30,12 +32,14 @@ function WorkflowBuilderInner() {
 
   const [name, setName] = useState("");
   const [workflowId, setWorkflowId] = useState<string | null>(null);
+  const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [editorNode, setEditorNode] = useState<RFNode | null>(null);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [runResult, setRunResult] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showVersions, setShowVersions] = useState(false);
 
   const notify = useCallback((message: string | null) => {
     setNotice(message);
@@ -68,6 +72,8 @@ function WorkflowBuilderInner() {
         canvasRef.current?.load({ nodes, edges });
         setWorkflowId(wf.id);
         setName(wf.name);
+        setCurrentVersion(wf.version ?? null);
+        setShowVersions(false);
         setEditorNode(null);
         setRunResult(null);
         notify("Workflow loaded");
@@ -107,6 +113,8 @@ function WorkflowBuilderInner() {
     canvasRef.current?.clear();
     setWorkflowId(null);
     setName("");
+    setCurrentVersion(null);
+    setShowVersions(false);
     setEditorNode(null);
     setRunResult(null);
     notify("New empty workflow");
@@ -138,6 +146,7 @@ function WorkflowBuilderInner() {
       }
       const id: string = json.workflow?.id ?? workflowId ?? "";
       setWorkflowId(id);
+      setCurrentVersion(json.workflow?.version ?? (currentVersion ?? null));
       notify("Workflow saved");
       loadWorkflowList();
       return id;
@@ -185,11 +194,14 @@ function WorkflowBuilderInner() {
         currentId={workflowId}
         saving={saving}
         running={running}
+        version={currentVersion ?? undefined}
+        versionsOpen={showVersions}
         onNameChange={setName}
         onNew={newFlow}
         onLoad={(id) => loadFlow(id)}
         onSave={() => saveFlow()}
         onRun={runFlow}
+        onToggleVersions={() => setShowVersions((v) => !v)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -207,6 +219,17 @@ function WorkflowBuilderInner() {
         <div className="pointer-events-none fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm text-slate-100 shadow-xl">
           {notice}
         </div>
+      )}
+
+      {showVersions && workflowId && (
+        <VersionHistoryPanel
+          workflowId={workflowId}
+          currentVersion={currentVersion ?? 1}
+          onRefreshed={() => {
+            setShowVersions(false);
+            if (workflowId) void loadFlow(workflowId);
+          }}
+        />
       )}
 
       {runResult && (

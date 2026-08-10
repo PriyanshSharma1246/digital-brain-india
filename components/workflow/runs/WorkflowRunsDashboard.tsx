@@ -24,12 +24,13 @@ type RawRun = {
   status: string;
   startedAt: string;
   finishedAt?: string | null;
-  input?: unknown;
+    input?: unknown;
   output?: unknown;
   tokensUsed?: number;
   executionTime?: number | null;
   error?: string | null;
   logs?: RawLog[];
+  version?: number;
 };
 
 function mapRun(raw: RawRun): WorkflowRun {
@@ -41,8 +42,9 @@ function mapRun(raw: RawRun): WorkflowRun {
     metadata: l.metadata ?? null,
   }));
   return {
-    id: raw.id,
+            id: raw.id,
     workflowId: raw.workflowId,
+    version: raw.version ?? 1,
     status: normalizeStatus(raw.status),
     startedAt: raw.startedAt,
     finishedAt: raw.finishedAt ?? null,

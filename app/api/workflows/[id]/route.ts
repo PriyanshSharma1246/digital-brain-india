@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  createWorkflowVersionIfChanged,
+  snapshotDefinition,
+} from "@/lib/workflow/versioning";
 import { logError } from "@/lib/logger";
 
 /** Payload shape for a workflow node coming from the update request body. */
@@ -51,12 +55,15 @@ export async function PUT(req: Request) {
       nodes,
       edges,
       status,
+      message,
     } = body as {
       name?: string;
       description?: string | null;
       status?: string;
       nodes?: WorkflowNodeInput[];
       edges?: WorkflowEdgeInput[];
+      /** Phase 13.1 — short human note attached to the new version snapshot. */
+      message?: string;
     };
 
     // Update workflow record
@@ -106,9 +113,52 @@ export async function PUT(req: Request) {
     }
 
     const updated = await prisma.workflow.findUnique({ where: { id }, include: { nodes: true, edges: true } });
-    return NextResponse.json({ success: true, workflow: updated });
+    if (!updated) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+
+    // Phase 13.1 — each save produces a new immutable version snapshot. The
+    // snapshot is skipped when the content is unchanged so identical saves do
+    // not spam history.
+    const snapshotResult = await createWorkflowVersionIfChanged(id, {
+      name: updated.name,
+      description: updated.description ?? null,
+      message: message ?? (name ? "Updated workflow" : undefined),
+      definition: snapshotDefinition(
+        {
+          id: updated.id,
+          name: updated.name,
+          description: updated.description ?? undefined,
+          ownerId: updated.ownerId,
+          status: updated.status,
+          version: updated.version,
+          nodes: updated.nodes.map((n) => ({
+            id: n.id,
+            workflowId: n.workflowId,
+            name: n.name,
+            type: n.type,
+            positionX: n.positionX,
+            positionY: n.positionY,
+            configuration: (n.configuration as Record<string, unknown> | null) ?? null,
+          })),
+          edges: updated.edges.map((e) => ({
+            id: e.id,
+            workflowId: e.workflowId,
+            sourceNode: e.sourceNode,
+            targetNode: e.targetNode,
+            condition: e.condition,
+          })),
+        }
+      ),
+      createdById: session.user.id,
+    });
+
+    return NextResponse.json({
+      success: true,
+      workflow: { ...updated, version: snapshotResult.reason === "created" ? snapshotResult.created?.version : updated.version },
+      versioned: snapshotResult.reason === "created",
+      versionReason: snapshotResult.reason,
+    });
   } catch (err) {
-    logError("Workflow update failed", { error: err instanceof Error ? err.message : String(err) });
+    logError("Workflow update failed", { id, error: err instanceof Error ? err.message : String(err) });
     return NextResponse.json({ success: false, error: "Unable to update workflow" }, { status: 500 });
   }
 }

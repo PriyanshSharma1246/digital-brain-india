@@ -22,6 +22,8 @@ export interface WorkflowDefinition {
   description?: string;
   ownerId: string;
   status?: string;
+  /** Phase 13.1 — saved version number (1-based). */
+  version?: number;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
 }
@@ -197,4 +199,67 @@ export interface AgentNodeConfig {
   memoryEnabled?: boolean;
   /** Tool ids this orchestration may invoke. */
   tools?: string[];
+}
+
+/**
+ * Phase 13.1 — Workflow Versioning types.
+ *
+ * Workflows keep an append-only history of immutable snapshots
+ * (WorkflowVersion rows). The snapshot stores `{ nodes, edges }` in the exact
+ * backend shape the engine consumes, so a version can be restored or executed
+ * without any schema translation.
+ */
+
+/** The immutable payload stored inside `WorkflowVersion.definition`. */
+export interface VersionDefinitionSnapshot {
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+}
+
+/** A persisted WorkflowVersion snapshot (API / library surface). */
+export interface WorkflowVersionRecord {
+  id: string;
+  workflowId: string;
+  /** 1-based, unique per workflow, monotonically increasing. */
+  version: number;
+  name: string;
+  description?: string | null;
+  message?: string | null;
+  definition: VersionDefinitionSnapshot;
+  createdById?: string | null;
+  createdAt: string;
+}
+
+/** A single node that changed between two versions (used by the diff API). */
+export interface VersionNodeDiff {
+  id: string;
+  name: string | null;
+  type: string;
+  /** Structural change: "added" | "removed" | "modified". */
+  kind: "added" | "removed" | "modified";
+  /** Modified field names when kind === "modified". */
+  changed?: string[];
+}
+
+/** A single edge that changed between two versions (used by the diff API). */
+export interface VersionEdgeDiff {
+  id: string;
+  sourceNode: string;
+  targetNode: string;
+  kind: "added" | "removed" | "modified";
+  changed?: string[];
+}
+
+/** Result of diffing two workflow definitions (from version N → M). */
+export interface WorkflowVersionDiff {
+  nodeCount: { from: number; to: number };
+  edgeCount: { from: number; to: number };
+  addedNodes: VersionNodeDiff[];
+  removedNodes: VersionNodeDiff[];
+  modifiedNodes: VersionNodeDiff[];
+  addedEdges: VersionEdgeDiff[];
+  removedEdges: VersionEdgeDiff[];
+  modifiedEdges: VersionEdgeDiff[];
+  /** True when nothing changed between the two versions. */
+  isEmpty: boolean;
 }

@@ -21,8 +21,10 @@ export type LogLevel = "info" | "warn" | "error" | "debug";
 
 /** A persisted workflow execution (WorkflowRun model). */
 export interface WorkflowRun {
-  id: string;
+      id: string;
   workflowId: string;
+  /** Workflow definition version this run was executed against (Phase 13.1). */
+  version?: number;
   status: RunStatus;
   startedAt: string;
   finishedAt?: string | null;
