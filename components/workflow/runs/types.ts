@@ -25,6 +25,8 @@ export interface WorkflowRun {
   workflowId: string;
   /** Workflow definition version this run was executed against (Phase 13.1). */
   version?: number;
+  /** Phase 13.2 — what triggered this run. */
+  trigger?: string;
   status: RunStatus;
   startedAt: string;
   finishedAt?: string | null;

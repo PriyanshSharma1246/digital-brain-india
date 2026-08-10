@@ -325,6 +325,7 @@ model Workflow {
   edges    WorkflowEdge[]
   runs     WorkflowRun[]
   versions WorkflowVersion[]
+  schedule WorkflowSchedule?
 
   @@index([ownerId])
 }
@@ -361,6 +362,8 @@ model WorkflowRun {
   /// Phase 13.1 — version of the workflow definition this run executed, so
   /// past runs stay reproducible even after the live definition changes.
   version       Int                @default(1)
+  /// Phase 13.2 — what triggered this run.
+  trigger       String             @default("MANUAL")
   startedAt     DateTime           @default(now())
   finishedAt    DateTime?
   input         Json?
@@ -411,4 +414,34 @@ model WorkflowVersion {
 
   @@unique([workflowId, version])
   @@index([workflowId, createdAt])
+}
+
+/// Phase 13.2 — persistent schedule for automatic workflow execution.
+///
+/// A workflow can have zero or one active schedule. When `enabled` is true the
+/// background scheduler evaluates `cronExpression` (or preset frequency) and
+/// fires `executeScheduledWorkflow()` when due.
+model WorkflowSchedule {
+  id             String   @id @default(cuid())
+  workflowId     String
+  workflow       Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  /// Whether the schedule is active. Paused schedules are skipped by the runner.
+  enabled        Boolean  @default(true)
+  /// Schedule type: "once" | "hourly" | "daily" | "weekly" | "monthly" | "cron"
+  type           String
+  /// Cron expression when type === "cron", otherwise null.
+  cronExpression String?
+  /// IANA timezone id (e.g. "Asia/Kolkata", "UTC").
+  timezone       String   @default("UTC")
+  /// When the next run is expected (UTC). Updated after each evaluation.
+  nextRunAt      DateTime
+  /// When the schedule last fired (null until first run).
+  lastRunAt      DateTime?
+  /// Last execution status: "success" | "failed" | "skipped" | null.
+  lastStatus     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([workflowId])
+  @@index([nextRunAt, enabled])
 }

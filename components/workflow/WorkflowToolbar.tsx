@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, History, Play, Plus, Save } from "lucide-react";
+import { ArrowLeft, Calendar, History, Play, Plus, Save } from "lucide-react";
 import Link from "next/link";
 
 type Props = {
@@ -13,12 +13,15 @@ type Props = {
   version?: number | null;
   /** Phase 13.1 — whether the version panel is open. */
   versionsOpen?: boolean;
+  /** Phase 13.2 — whether the schedule panel is open. */
+  scheduleOpen?: boolean;
   onNameChange: (v: string) => void;
   onNew: () => void;
   onLoad: (id: string) => void;
   onSave: () => void;
   onRun: () => void;
   onToggleVersions?: () => void;
+  onToggleSchedule?: () => void;
 };
 
 const inputClass =
@@ -36,12 +39,14 @@ export default function WorkflowToolbar({
   running,
   version,
   versionsOpen,
+  scheduleOpen,
   onNameChange,
   onNew,
   onLoad,
   onSave,
   onRun,
   onToggleVersions,
+  onToggleSchedule,
 }: Props) {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 bg-slate-900/70 px-4">
@@ -101,6 +106,21 @@ export default function WorkflowToolbar({
           <History size={16} />
           Versions
         </button>
+
+        {/* Phase 13.2 — toggle the schedule panel */}
+        {onToggleSchedule && (
+          <button
+            type="button"
+            onClick={onToggleSchedule}
+            className={`flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition ${
+              scheduleOpen ? "bg-emerald-600/20 text-emerald-300" : "hover:bg-slate-800"
+            }`}
+            title="Schedule"
+          >
+            <Calendar size={16} />
+            Schedule
+          </button>
+        )}
 
         <button
           type="button"

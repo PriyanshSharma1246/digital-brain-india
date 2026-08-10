@@ -20,6 +20,8 @@ export type ExecuteWorkflowOptions = {
    *  definition. Past runs remain reproducible even after the live state
    *  changes. */
   version?: number;
+  /** Phase 13.2 — what triggered this run. */
+  trigger?: "MANUAL" | "SCHEDULE" | "API" | "WEBHOOK";
 };
 
 /**
@@ -55,6 +57,7 @@ export async function executeWorkflow(
         workflowId,
         version: versionNumber,
         status: "failed",
+        trigger: options.trigger ?? "MANUAL",
         startedAt: new Date(),
         finishedAt: new Date(),
         input: input == null ? undefined : JSON.parse(JSON.stringify(input)),
@@ -78,6 +81,7 @@ export async function executeWorkflow(
       workflowId,
       version: versionNumber,
       status: "running",
+      trigger: options.trigger ?? "MANUAL",
       startedAt: new Date(),
       input: input == null ? undefined : JSON.parse(JSON.stringify(input)),
     },

@@ -9,6 +9,7 @@ import NodePalette from "@/components/workflow/NodePalette";
 import NodeEditor from "@/components/workflow/NodeEditor";
 import WorkflowToolbar from "@/components/workflow/WorkflowToolbar";
 import VersionHistoryPanel from "@/components/workflow/versions/VersionHistoryPanel";
+import SchedulePanel from "@/components/workflow/schedule/SchedulePanel";
 import {
   fromBackendNode,
   fromBackendEdge,
@@ -40,6 +41,7 @@ function WorkflowBuilderInner() {
   const [runResult, setRunResult] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
 
   const notify = useCallback((message: string | null) => {
     setNotice(message);
@@ -196,12 +198,14 @@ function WorkflowBuilderInner() {
         running={running}
         version={currentVersion ?? undefined}
         versionsOpen={showVersions}
+        scheduleOpen={showSchedule}
         onNameChange={setName}
         onNew={newFlow}
         onLoad={(id) => loadFlow(id)}
         onSave={() => saveFlow()}
         onRun={runFlow}
         onToggleVersions={() => setShowVersions((v) => !v)}
+        onToggleSchedule={() => setShowSchedule((v) => !v)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -228,6 +232,17 @@ function WorkflowBuilderInner() {
           onRefreshed={() => {
             setShowVersions(false);
             if (workflowId) void loadFlow(workflowId);
+          }}
+        />
+      )}
+
+      {showSchedule && workflowId && (
+        <SchedulePanel
+          workflowId={workflowId}
+          isOpen={showSchedule}
+          onClose={() => setShowSchedule(false)}
+          onChanged={() => {
+            // no-op; panel reloads itself
           }}
         />
       )}

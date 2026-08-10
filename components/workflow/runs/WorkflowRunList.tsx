@@ -54,6 +54,11 @@ export default function WorkflowRunList({ runs, selectedRunId, onSelect }: Props
                       v{run.version}
                     </span>
                   )}
+                  {run.trigger && (
+                    <span className="rounded-md border border-slate-700 bg-slate-800/60 px-2 py-0.5 text-xs font-medium text-slate-400">
+                      {run.trigger}
+                    </span>
+                  )}
                   {run.error && (
                     <span className="truncate text-xs text-red-300/80" title={run.error}>
                       {run.error}

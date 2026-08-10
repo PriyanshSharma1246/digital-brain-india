@@ -31,6 +31,7 @@ type RawRun = {
   error?: string | null;
   logs?: RawLog[];
   version?: number;
+  trigger?: string;
 };
 
 function mapRun(raw: RawRun): WorkflowRun {
@@ -45,6 +46,7 @@ function mapRun(raw: RawRun): WorkflowRun {
             id: raw.id,
     workflowId: raw.workflowId,
     version: raw.version ?? 1,
+    trigger: raw.trigger ?? "MANUAL",
     status: normalizeStatus(raw.status),
     startedAt: raw.startedAt,
     finishedAt: raw.finishedAt ?? null,
