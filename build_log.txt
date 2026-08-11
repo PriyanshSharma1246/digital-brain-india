@@ -1,0 +1,228 @@
+
+> digital-brain-india@0.1.0 build
+> next build
+
+▲ Next.js 16.2.11 (Turbopack)
+- Environments: .env.local, .env
+
+  Creating an optimized production build ...
+Turbopack build encountered 4 warnings:
+./lib/knowledge/ingest.ts:1:1
+A Node.js module is loaded ('node:crypto' at line 1) which is not supported in the Edge Runtime.
+    Learn More: https://nextjs.org/docs/messages/node-module-in-edge-runtime
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { createHash } [36mfrom[0m [32m"node:crypto"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m { [33mPrisma[0m } [36mfrom[0m [32m"@prisma/client"[0m;
+  [90m3 |[0m [36mimport[0m { prisma } [36mfrom[0m [32m"@/lib/prisma"[0m;
+  [90m4 |[0m [36mimport[0m { loadKnowledgeFile, loadKnowledgeFromDirectory } [36mfrom[0m [32m"./loader"[0m;
+
+Ecmascript file had an error
+
+Import traces:
+  App Route:
+    ./lib/knowledge/ingest.ts
+    ./app/api/admin/knowledge/upload/route.ts
+
+  Edge Instrumentation:
+    ./lib/knowledge/ingest.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+  Instrumentation:
+    ./lib/knowledge/ingest.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+
+./lib/knowledge/loader.ts:1:1
+A Node.js module is loaded ('node:fs' at line 1) which is not supported in the Edge Runtime.
+    Learn More: https://nextjs.org/docs/messages/node-module-in-edge-runtime
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { promises [36mas[0m fs } [36mfrom[0m [32m"node:fs"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m path [36mfrom[0m [32m"node:path"[0m;
+  [90m3 |[0m [36mimport[0m [36mtype[0m { [33mKnowledgeContentType[0m, [33mParsedDocument[0m } [36mfrom[0m [32m"./types"[0m;
+  [90m4 |[0m [36mimport[0m { parseDocument } [36mfrom[0m [32m"./parser"[0m;
+
+Ecmascript file had an error
+
+Import traces:
+  App Route:
+    ./lib/knowledge/loader.ts
+    ./app/api/admin/knowledge/upload/route.ts
+
+  Edge Instrumentation:
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+  Instrumentation:
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+
+./lib/knowledge/parser.ts:1:1
+A Node.js module is loaded ('node:path' at line 1) which is not supported in the Edge Runtime.
+    Learn More: https://nextjs.org/docs/messages/node-module-in-edge-runtime
+[31m[1m>[0m [90m1 |[0m [36mimport[0m path [36mfrom[0m [32m"node:path"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m {
+  [90m3 |[0m   [33mKNOWLEDGE_CATEGORIES[0m,
+  [90m4 |[0m   [33mKNOWLEDGE_LANGUAGES[0m,
+
+Ecmascript file had an error
+
+Import traces:
+  App Route:
+    ./lib/knowledge/parser.ts
+    ./app/api/admin/knowledge/upload/route.ts
+
+  Edge Instrumentation:
+    ./lib/knowledge/parser.ts
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+  Instrumentation:
+    ./lib/knowledge/parser.ts
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+
+./lib/knowledge/loader.ts:2:1
+A Node.js module is loaded ('node:path' at line 2) which is not supported in the Edge Runtime.
+    Learn More: https://nextjs.org/docs/messages/node-module-in-edge-runtime
+  [90m1 |[0m [36mimport[0m { promises [36mas[0m fs } [36mfrom[0m [32m"node:fs"[0m;
+[31m[1m>[0m [90m2 |[0m [36mimport[0m path [36mfrom[0m [32m"node:path"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m3 |[0m [36mimport[0m [36mtype[0m { [33mKnowledgeContentType[0m, [33mParsedDocument[0m } [36mfrom[0m [32m"./types"[0m;
+  [90m4 |[0m [36mimport[0m { parseDocument } [36mfrom[0m [32m"./parser"[0m;
+  [90m5 |[0m [36mimport[0m { logError } [36mfrom[0m [32m"@/lib/logger"[0m;
+
+Ecmascript file had an error
+
+Import traces:
+  App Route:
+    ./lib/knowledge/loader.ts
+    ./app/api/admin/knowledge/upload/route.ts
+
+  Edge Instrumentation:
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+  Instrumentation:
+    ./lib/knowledge/loader.ts
+    ./lib/ai/rag.ts
+    ./lib/workflow/handlers/orchestratorHandler.ts
+    ./lib/workflow/registry.ts
+    ./lib/workflow/executor.ts
+    ./lib/workflow/engine.ts
+    ./lib/workflow/scheduler.ts
+    ./instrumentation.ts
+
+
+✓ Compiled successfully in 61s
+  Running TypeScript ...
+  Finished TypeScript in 38.1s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/33) ...
+  Generating static pages using 3 workers (8/33) 
+  Generating static pages using 3 workers (16/33) 
+  Generating static pages using 3 workers (24/33) 
+✓ Generating static pages using 3 workers (33/33) in 1615ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /admin/connectors
+├ ƒ /admin/knowledge
+├ ○ /agriculture
+├ ƒ /api/admin/connectors
+├ ƒ /api/admin/knowledge
+├ ƒ /api/admin/knowledge/[id]
+├ ƒ /api/admin/knowledge/[id]/reindex
+├ ƒ /api/admin/knowledge/jobs
+├ ƒ /api/admin/knowledge/upload
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/auth/register
+├ ƒ /api/chat
+├ ƒ /api/chat/conversation/delete
+├ ƒ /api/chat/conversation/rename
+├ ƒ /api/chat/history
+├ ƒ /api/chat/upload
+├ ƒ /api/conversations
+├ ƒ /api/conversations/[id]
+├ ƒ /api/conversations/[id]/messages
+├ ƒ /api/health
+├ ƒ /api/knowledge
+├ ƒ /api/live
+├ ƒ /api/workflows
+├ ƒ /api/workflows/[id]
+├ ƒ /api/workflows/[id]/run
+├ ƒ /api/workflows/[id]/schedule
+├ ƒ /api/workflows/[id]/schedule/pause
+├ ƒ /api/workflows/[id]/schedule/resume
+├ ƒ /api/workflows/[id]/versions
+├ ƒ /api/workflows/[id]/versions/[version]
+├ ƒ /api/workflows/[id]/versions/[version]/restore
+├ ƒ /api/workflows/[id]/versions/diff
+├ ƒ /api/workflows/run-scheduled
+├ ƒ /chat
+├ ○ /dashboard
+├ ○ /education
+├ ○ /education/ai-tutor
+├ ○ /finance
+├ ○ /government
+├ ○ /healthcare
+├ ƒ /knowledge
+├ ○ /login
+├ ƒ /profile
+├ ○ /register
+├ ○ /workflows
+├ ƒ /workflows/[id]/runs
+└ ○ /workflows/builder
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+C:\Users\hello\Desktop\digital-brain-india.worktrees\ai-workflow-engine-implementation>
