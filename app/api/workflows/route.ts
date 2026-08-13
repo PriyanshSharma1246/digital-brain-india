@@ -9,11 +9,13 @@ export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
 
-  const { searchParams } = new URL(req.url);
-  const owner = searchParams.get("owner") ?? undefined;
-
-  const where = owner ? { ownerId: owner } : undefined;
-  const items = await prisma.workflow.findMany({ where, include: { nodes: true, edges: true } });
+  // Phase 12.5 — workflows are private to their owner. The list is always
+  // scoped to the session user so it is impossible to enumerate other users'
+  // workflows via the `owner` query parameter.
+  const items = await prisma.workflow.findMany({
+    where: { ownerId: session.user.id },
+    include: { nodes: true, edges: true },
+  });
   return NextResponse.json({ items });
 }
 

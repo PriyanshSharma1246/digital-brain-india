@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/Ca
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
+import UploadZone from "@/components/knowledge/UploadZone";
 
 /* ---------------------------------------------------------------------------
  * Types (mirror the API responses produced by lib/knowledge/admin)
@@ -95,13 +96,26 @@ interface JobSummary {
   createdAt: string;
   completedAt: string | null;
   _count: { documents: number; logs: number };
-}
-
-type KnowledgeDashboardProps = {
+interface KnowledgeDashboardProps {
   user: {
     id: string;
     name?: string | null;
     email?: string | null;
+  };
+}
+
+/**
+ * Utility to build a URLQuery string from an object, omitting undefined values.
+ */
+function buildQuery(params: Record<string, any>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      qs.set(k, String(v));
+    }
+  }
+  return qs.toString();
+}
   };
 };
 
@@ -152,11 +166,6 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
 
-  // Upload state
-  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-
   // Detail drawer state
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
@@ -172,8 +181,21 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
     setLoading(true);
     setError(null);
     try {
-      const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
-      const res = await fetch(`/api/admin/knowledge${query}`, { cache: "no-store" });
+      const params: Record<string, any> = {
+        search,
+        page,
+        limit,
+        sortBy,
+        order,
+        category,
+        state: stateFilter,
+        ministry,
+        sourceType,
+        uploadAfter,
+        uploadBefore,
+      };
+      const query = buildQuery(params);
+      const res = await fetch(`/api/admin/knowledge?${query}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to load dashboard");
@@ -185,7 +207,7 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, page, limit, sortBy, order, category, stateFilter, ministry, sourceType, uploadAfter, uploadBefore]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -373,55 +395,12 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
     setRefreshing(false);
   }
 
-  /** Uploads selected files to the knowledge base. */
-  async function handleUpload() {
-    if (uploadFiles.length === 0) return;
-    setUploading(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const formData = new FormData();
-      for (const file of uploadFiles) {
-        formData.append("files", file);
-      }
-      const res = await fetch("/api/admin/knowledge/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Upload failed");
-      }
-      setNotice(`Uploaded ${data.uploaded ?? uploadFiles.length} document(s).`);
-      setUploadFiles([]);
-      await loadDashboard();
-      await loadJobs();
-      await loadAnalytics();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  /** Drag & drop handlers. */
-  function handleDragOver(event: React.DragEvent) {
-    event.preventDefault();
-    setDragActive(true);
-  }
-
-  function handleDragLeave(event: React.DragEvent) {
-    event.preventDefault();
-    setDragActive(false);
-  }
-
-  function handleDrop(event: React.DragEvent) {
-    event.preventDefault();
-    setDragActive(false);
-    const dropped = Array.from(event.dataTransfer.files ?? []);
-    if (dropped.length > 0) {
-      setUploadFiles((prev) => [...prev, ...dropped]);
-    }
+  /** Refreshes the dashboard after documents are queued by the upload zone. */
+  function handleUploaded() {
+    setNotice("Documents queued for processing.");
+    void loadDashboard();
+    void loadJobs();
+    void loadAnalytics();
   }
 
   /** Client-side safety net over the server search (search is already filtered server-side). */
@@ -482,56 +461,8 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
         ) : null}
       </header>
 
-      {/* Upload zone (drag & drop) */}
-      <Card
-        className={`transition-colors ${dragActive ? "border-blue-500 bg-blue-500/5" : ""}`}
-      >
-        <div
-          className="flex flex-col items-center justify-center gap-3 p-8 text-center"
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-        >
-          <p className="text-sm font-medium text-slate-300">
-            Drag & drop documents here
-          </p>
-          <p className="text-xs text-slate-500">
-            Supports Markdown, PDF, DOCX, TXT, HTML · bulk upload supported
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <label className="cursor-pointer rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-300 hover:border-slate-500">
-              Choose files
-              <input
-                type="file"
-                accept=".md,.markdown,.pdf,.docx,.txt,.html,.htm"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  if (files.length > 0) setUploadFiles((prev) => [...prev, ...files]);
-                }}
-              />
-            </label>
-            <Button onClick={() => void handleUpload()} loading={uploading} disabled={uploadFiles.length === 0}>
-              {uploading ? "Uploading…" : `Upload ${uploadFiles.length > 0 ? `(${uploadFiles.length})` : ""}`}
-            </Button>
-            {uploadFiles.length > 0 ? (
-              <Button variant="ghost" size="sm" onClick={() => setUploadFiles([])}>
-                Clear
-              </Button>
-            ) : null}
-          </div>
-          {uploadFiles.length > 0 ? (
-            <div className="flex flex-wrap justify-center gap-2">
-              {uploadFiles.map((file, index) => (
-                <Badge key={`${file.name}-${index}`} variant="secondary">
-                  {file.name}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </Card>
+      {/* Upload zone (drag & drop) — Phase 14.1 production upload system */}
+      <UploadZone onUploaded={handleUploaded} />
 
       {/* Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -644,11 +575,76 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
 
       {/* Ingestion jobs */}
       <Card>
-        <CardHeader>
-          <CardTitle>Ingestion jobs</CardTitle>
-          <CardDescription>Recent background ingestion activity</CardDescription>
-        </CardHeader>
-        <div className="overflow-x-auto">
+  <CardHeader>
+    <CardTitle>Documents</CardTitle>
+    <CardDescription>Full list of ingested documents.</CardDescription>
+  </CardHeader>
+  <div className="p-4 bg-slate-800/20"> {/* Filters */}
+    <div className="flex flex-wrap gap-2">
+      <Input
+        type="text"
+        placeholder="Search..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="flex-1 min-w-[200px]"
+      />
+      <Input
+        type="text"
+        placeholder="Category"
+        value={category ?? ""}
+        onChange={(e) => setCategory(e.target.value || undefined)}
+        className="w-40"
+      />
+      <Input
+        type="text"
+        placeholder="State"
+        value={stateFilter ?? ""}
+        onChange={(e) => setStateFilter(e.target.value || undefined)}
+        className="w-40"
+      />
+      <Input
+        type="text"
+        placeholder="Ministry"
+        value={ministry ?? ""}
+        onChange={(e) => setMinistry(e.target.value || undefined)}
+        className="w-40"
+      />
+      <Input
+        type="text"
+        placeholder="Source Type"
+        value={sourceType ?? ""}
+        onChange={(e) => setSourceType(e.target.value || undefined)}
+        className="w-40"
+      />
+      <Input
+        type="date"
+        placeholder="Upload After"
+        value={uploadAfter ?? ""}
+        onChange={(e) => setUploadAfter(e.target.value || undefined)}
+        className="w-32"
+      />
+      <Input
+        type="date"
+        placeholder="Upload Before"
+        value={uploadBefore ?? ""}
+        onChange={(e) => setUploadBefore(e.target.value || undefined)}
+        className="w-32"
+      />
+      <select value={sortBy} onChange={(e) => setSortBy(e.target.value as keyof KnowledgeDocumentSummary)} className="px-2 py-1 bg-slate-700 text-slate-200">
+        <option value="updatedAt">Updated</option>
+        <option value="createdAt">Created</option>
+        <option value="title">Title</option>
+      </select>
+      <select value={order} onChange={(e) => setOrder(e.target.value as 'asc' | 'desc')} className="px-2 py-1 bg-slate-700 text-slate-200">
+        <option value="desc">Descending</option>
+        <option value="asc">Ascending</option>
+      </select>
+    </div>
+    <button className="mt-2 px-3 py-1 bg-blue-600 text-white rounded" onClick={() => { setPage(1); loadDashboard(); }}>
+      Apply Filters
+    </button>
+  </div>
+  <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-800 text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
@@ -823,7 +819,24 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
 
       {/* Document detail drawer */}
       {selectedId ? (
-        <Card className="relative border-slate-700">
+          <hr className="my-4 border-slate-700" />
+          {/* Pagination Controls */}
+          <div className="flex justify-between items-center mt-4">
+            <button
+              className="px-3 py-1 bg-slate-700 text-slate-200 rounded"
+              disabled={page <= 1}
+              onClick={() => { setPage(page - 1); loadDashboard(); }}
+            >
+              Previous
+            </button>
+            <span className="text-sm">Page {page}</span>
+            <button
+              className="px-3 py-1 bg-slate-700 text-slate-200 rounded"
+              onClick={() => { setPage(page + 1); loadDashboard(); }}
+            >
+              Next
+            </button>
+          </div>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <CardTitle>{detail?.title ?? "Loading…"}</CardTitle>

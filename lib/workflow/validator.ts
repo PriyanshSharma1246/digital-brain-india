@@ -28,6 +28,16 @@ export function validateWorkflow(def: WorkflowDefinition): ValidationError[] {
     seen.add(n.id);
   }
 
+  // 2b. Duplicate edge ids (edge ids are used as stable identity for version
+  // diffs; duplicates make history ambiguous).
+  const edgeSeen = new Set<string>();
+  for (const e of def.edges) {
+    if (edgeSeen.has(e.id)) {
+      errors.push({ message: `Duplicate edge id ${e.id}` });
+    }
+    edgeSeen.add(e.id);
+  }
+
   // 3. Empty workflow (no nodes)
   if (def.nodes.length === 0) {
     errors.push({ message: "Workflow has no nodes" });
@@ -49,6 +59,14 @@ export function validateWorkflow(def: WorkflowDefinition): ValidationError[] {
     const handler = workflowRegistry.get(node.type);
     if (handler?.validate && !handler.validate(node)) {
       errors.push({ message: `Node ${node.id} (${node.type}) has invalid configuration` });
+    }
+  }
+
+  // 5b. Unknown node types fail validation up front instead of surfacing at
+  // execution time ("No handler registered for node type X").
+  for (const node of def.nodes) {
+    if (!workflowRegistry.has(node.type)) {
+      errors.push({ message: `Node ${node.id} has unknown type ${node.type}` });
     }
   }
 

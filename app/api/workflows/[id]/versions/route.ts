@@ -9,6 +9,7 @@ import {
   workflowRowToDefinition,
 } from "@/lib/workflow/versioning";
 import { logError } from "@/lib/logger";
+import { checkWorkflowAccess } from "@/lib/workflow/access";
 
 /**
  * Phase 13.1 — Workflow Version History.
@@ -37,6 +38,10 @@ export async function GET(req: Request) {
   const workflowId = id ?? "";
   if (!workflowId) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
 
+  const access = await checkWorkflowAccess(workflowId, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+
   try {
     const versions = await listWorkflowVersions(workflowId);
     return NextResponse.json({ success: true, versions });
@@ -55,6 +60,10 @@ export async function POST(req: Request) {
 
   const workflowId = getWorkflowId(req);
   if (!workflowId) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(workflowId, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     const body = await req.json().catch(() => ({}));

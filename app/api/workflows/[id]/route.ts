@@ -6,6 +6,7 @@ import {
   createWorkflowVersionIfChanged,
   snapshotDefinition,
 } from "@/lib/workflow/versioning";
+import { checkWorkflowAccess } from "@/lib/workflow/access";
 import { logError } from "@/lib/logger";
 
 /** Payload shape for a workflow node coming from the update request body. */
@@ -34,6 +35,10 @@ export async function GET(req: Request) {
   const id = url.pathname.split("/").pop();
   if (!id) return NextResponse.json({ success: false, error: "Missing id" }, { status: 400 });
 
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+
   const wf = await prisma.workflow.findUnique({ where: { id }, include: { nodes: true, edges: true } });
   if (!wf) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   return NextResponse.json({ success: true, workflow: wf });
@@ -46,6 +51,10 @@ export async function PUT(req: Request) {
   const url = new URL(req.url);
   const id = url.pathname.split("/").pop();
   if (!id) return NextResponse.json({ success: false, error: "Missing id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     const body = await req.json();
@@ -170,6 +179,10 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const id = url.pathname.split("/").pop();
   if (!id) return NextResponse.json({ success: false, error: "Missing id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     await prisma.workflow.delete({ where: { id } });

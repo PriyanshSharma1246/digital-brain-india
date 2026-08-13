@@ -27,6 +27,7 @@ import { searchLiveWeb } from "@/lib/liveIntelligence";
 import { getConnector } from "@/lib/connectors/registry";
 import { listMessages, addMessage } from "@/lib/conversations";
 import { logEvent, logError } from "@/lib/logger";
+import { evaluateExpression } from "./condition";
 import type {
   NodeHandler,
   NodeOutput,
@@ -54,7 +55,8 @@ function safeString(value: unknown): string {
 
 function interpolate(template: string, data: Record<string, unknown>): string {
   return template.replace(/\$\{(\w+)\}/g, (_, key) => {
-    const val = data[key] ?? (data as any)?.output?.[key];
+    const vars = data.variables as Record<string, unknown> | undefined;
+    const val = data[key] ?? (data as any)?.output?.[key] ?? vars?.[key];
     return val !== undefined ? String(val) : "";
   });
 }
@@ -372,41 +374,11 @@ export const memoryHandler: NodeHandler = {
 // ---------------------------------------------------------------------------
 
 function evaluateCondition(expression: string, inputs: Record<string, unknown>[]): boolean {
-  const match = expression.match(/\$\{(\w+)\}\s*(>=|<=|==|!=|>|<)\s*(.+)/);
-  if (!match) {
+  const evaluation = evaluateExpression(expression, inputs[0] ?? {});
+  if (!evaluation.valid) {
     logError("Invalid condition expression", { expression });
-    return false;
   }
-
-  const [, field, op, rawValue] = match;
-  const data = inputs[0] ?? {};
-  const actualValue = (data as any)?.[field] ?? (data as any)?.output?.[field];
-
-  let expected: unknown;
-  const trimmedRaw = rawValue.trim();
-  if (trimmedRaw.startsWith("'") && trimmedRaw.endsWith("'")) {
-    expected = trimmedRaw.slice(1, -1);
-  } else if (trimmedRaw.startsWith('"') && trimmedRaw.endsWith('"')) {
-    expected = trimmedRaw.slice(1, -1);
-  } else if (trimmedRaw === "true") {
-    expected = true;
-  } else if (trimmedRaw === "false") {
-    expected = false;
-  } else if (!isNaN(Number(trimmedRaw))) {
-    expected = Number(trimmedRaw);
-  } else {
-    expected = trimmedRaw;
-  }
-
-  switch (op) {
-    case ">": return Number(actualValue) > Number(expected);
-    case "<": return Number(actualValue) < Number(expected);
-    case ">=": return Number(actualValue) >= Number(expected);
-    case "<=": return Number(actualValue) <= Number(expected);
-    case "==": return String(actualValue) === String(expected);
-    case "!=": return String(actualValue) !== String(expected);
-    default: return false;
-  }
+  return evaluation.result;
 }
 
 export const conditionHandler: NodeHandler = {

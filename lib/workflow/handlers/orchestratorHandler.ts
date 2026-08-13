@@ -42,7 +42,10 @@ function interpolate(template: string, data: Record<string, unknown>): string {
     if (direct !== undefined) return String(direct);
     const nested = data.output as Record<string, unknown> | undefined;
     const value = nested?.[key];
-    return value !== undefined ? String(value) : "";
+    if (value !== undefined) return String(value);
+    const vars = data.variables as Record<string, unknown> | undefined;
+    const varValue = vars?.[key];
+    return varValue !== undefined ? String(varValue) : "";
   });
 }
 

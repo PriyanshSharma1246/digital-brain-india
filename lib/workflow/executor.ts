@@ -3,11 +3,21 @@
  *
  * Executes a validated workflow definition by walking its node graph in
  * topological order. Each node's registered `NodeHandler` is invoked with
- * the accumulated upstream outputs. Condition nodes short-circuit their
- * downstream branch based on the boolean expression evaluation.
+ * the accumulated upstream outputs.
+ *
+ * Phase 12.5 — CONDITION-aware execution + hard safety limits:
+ *   - Edges may carry a `condition` expression; the executor only enters a
+ *     node when at least one incoming edge is enabled (its source succeeded
+ *     and any edge condition evaluated true). Root nodes always run. This is
+ *     the "short-circuit" behaviour documented for CONDITION nodes.
+ *   - A hard node-count and wall-clock limit guard against pathological
+ *     definitions or hung handlers. On abort the run reports success:false.
+ *   - The result carries an explicit `success` flag so callers can distinguish
+ *     a clean run from an aborted (cycle / limit) execution.
  */
 import { workflowRegistry } from "./registry";
 import { logEvent, logError } from "@/lib/logger";
+import { evaluateExpression } from "./condition";
 import type {
   NodeOutput,
   WorkflowContext,
@@ -17,6 +27,15 @@ import type {
 } from "./types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Phase 12.5 — default hard execution limits (overridable via env). */
+const DEFAULT_MAX_NODES = 100;
+const DEFAULT_MAX_EXECUTION_TIME_MS = 5 * 60 * 1000;
+
+function resolveLimit(envValue: string | undefined, fallback: number): number {
+  const n = Number(envValue);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
 /** Builds an adjacency list: sourceNode -> [edge]. */
 function buildAdjacency(nodes: WorkflowNode[], edges: WorkflowEdge[]): Map<string, WorkflowEdge[]> {
@@ -28,6 +47,18 @@ function buildAdjacency(nodes: WorkflowNode[], edges: WorkflowEdge[]): Map<strin
     adj.set(edge.sourceNode, list);
   }
   return adj;
+}
+
+/** Builds a reverse adjacency list: targetNode -> [edge]. */
+function buildIncoming(nodes: WorkflowNode[], edges: WorkflowEdge[]): Map<string, WorkflowEdge[]> {
+  const incoming = new Map<string, WorkflowEdge[]>();
+  for (const node of nodes) incoming.set(node.id, []);
+  for (const edge of edges) {
+    const list = incoming.get(edge.targetNode) ?? [];
+    list.push(edge);
+    incoming.set(edge.targetNode, list);
+  }
+  return incoming;
 }
 
 /** Returns nodes reachable from start nodes (nodes with no incoming edges),
@@ -73,6 +104,20 @@ function buildInputMap(outputs: Map<string, NodeOutput>): Record<string, unknown
 }
 
 /**
+ * Phase 12.5 — evaluates an edge `condition` against the source node's output.
+ * Invalid expressions are treated as "not met" (the branch is skipped) so a
+ * malformed condition can never accidentally execute a gated branch.
+ */
+function edgeConditionIsMet(condition: string, sourceOutput: NodeOutput): boolean {
+  const data = ((sourceOutput.output ?? {}) as Record<string, unknown>) ?? {};
+  const evaluation = evaluateExpression(condition, data);
+  if (!evaluation.valid) {
+    logError("Invalid edge condition", { condition, nodeId: sourceOutput.nodeId });
+  }
+  return evaluation.result;
+}
+
+/**
  * Phase 12.3 — Event → workflow log bridge.
  *
  * Handlers may expose granular execution events (e.g. orchestration phases)
@@ -113,8 +158,16 @@ export async function executeWorkflowDefinition(
   logs: { level: string; message: string; metadata?: Record<string, unknown> }[];
   tokensUsed?: number;
   executionTimeMs?: number;
+  /** Phase 12.5 — false when the run was aborted (cycle / hard limit). */
+  success: boolean;
 }> {
   const startTime = Date.now();
+  const maxNodes = resolveLimit(process.env.WORKFLOW_MAX_NODES, DEFAULT_MAX_NODES);
+  const maxTimeMs = resolveLimit(
+    process.env.WORKFLOW_MAX_EXECUTION_TIME_MS,
+    DEFAULT_MAX_EXECUTION_TIME_MS
+  );
+
   const logs: { level: string; message: string; metadata?: Record<string, unknown> }[] = [];
   const outputs: NodeOutput[] = [];
   const nodeOutputs = new Map<string, NodeOutput>();
@@ -127,15 +180,59 @@ export async function executeWorkflowDefinition(
       outputs,
       logs: [...logs, { level: "error", message: "Workflow contains a cycle" }],
       executionTimeMs: Date.now() - startTime,
+      success: false,
     };
   }
 
   const nodeMap = new Map(definition.nodes.map((n) => [n.id, n]));
+  const incoming = buildIncoming(definition.nodes, definition.edges);
   const inputs = new Map<string, Record<string, unknown>>();
+  let executedCount = 0;
+  let aborted = false;
 
   for (const nodeId of order) {
+    if (aborted) break;
     const node = nodeMap.get(nodeId);
     if (!node) continue;
+
+    // Phase 12.5 — CONDITION-aware gating. A node runs only when it is a root
+    // (no incoming edges) or at least one incoming edge is enabled. An edge is
+    // enabled when its source was executed (produced an output) and any edge
+    // `condition` evaluated to true. A source that skipped (condition not met)
+    // produces no output and disables its downstream edges; a source that ran
+    // but failed still lets the branch continue, matching the historical
+    // "continue other branches" behaviour (only the failed node's output is
+    // excluded from the merged inputs). Skipped nodes stay PENDING on the
+    // dashboard timeline.
+    const incomingEdges = incoming.get(nodeId) ?? [];
+    if (incomingEdges.length > 0) {
+      const enabled = incomingEdges.some((edge) => {
+        const sourceOutput = nodeOutputs.get(edge.sourceNode);
+        if (!sourceOutput) return false;
+        const condition = edge.condition?.trim() ?? "";
+        if (!condition) return true;
+        return edgeConditionIsMet(condition, sourceOutput);
+      });
+      if (!enabled) continue;
+    }
+
+    // Phase 12.5 — hard limits: protect against pathological graph sizes and
+    // hung handlers. Aborts are reported as failed runs by the engine.
+    if (executedCount >= maxNodes) {
+      const msg = `Workflow execution aborted: node limit (${maxNodes}) exceeded`;
+      logError(msg, { workflowId: definition.id });
+      logs.push({ level: "error", message: msg });
+      aborted = true;
+      break;
+    }
+    if (Date.now() - startTime > maxTimeMs) {
+      const msg = `Workflow execution aborted: time limit (${maxTimeMs}ms) exceeded`;
+      logError(msg, { workflowId: definition.id });
+      logs.push({ level: "error", message: msg });
+      aborted = true;
+      break;
+    }
+    executedCount++;
 
     const input = buildInputMap(nodeOutputs);
     inputs.set(nodeId, input);
@@ -189,8 +286,13 @@ export async function executeWorkflowDefinition(
   }
 
   const executionTimeMs = Date.now() - startTime;
+
+  if (aborted) {
+    return { outputs, logs, tokensUsed: totalTokens, executionTimeMs, success: false };
+  }
+
   logs.push({ level: "info", message: "Workflow execution finished", metadata: { runId: context.runId, executionTimeMs } });
 
-  return { outputs, logs, tokensUsed: totalTokens, executionTimeMs };
+  return { outputs, logs, tokensUsed: totalTokens, executionTimeMs, success: true };
 }
 

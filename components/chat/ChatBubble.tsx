@@ -31,6 +31,12 @@ type ChatBubbleProps = {
   usedConnectorIds?: string[];
   /** Phase 10 — all government data connector display names. */
   usedConnectorNames?: string[];
+  /** Phase 14.4 — titles of documents retrieved via RAG. */
+  retrievedDocumentTitles?: string[];
+  /** Phase 14.4 — source file paths for each retrieved document. */
+  sourcePaths?: string[];
+  /** Phase 14.4 — true when RAG was used for this response. */
+  ragUsed?: boolean;
 };
 
 function formatTime(timestamp: number): string {
@@ -170,9 +176,13 @@ export default function ChatBubble({
   usedToolLabels,
   usedConnectorIds,
   usedConnectorNames,
+  retrievedDocumentTitles,
+  sourcePaths,
+  ragUsed,
 }: ChatBubbleProps) {
   const isUser = role === "user";
   const [copied, setCopied] = useState(false);
+  const [showSources, setShowSources] = useState(false);
 
   async function copyMessage() {
     try {
@@ -332,7 +342,7 @@ export default function ChatBubble({
             </span>
           ) : null}
 
-          {createdAt ? <span>{formatTime(createdAt)}</span> : null}
+           {createdAt ? <span>{formatTime(createdAt)}</span> : null}
 
           {!isUser ? (
             <button
@@ -353,8 +363,34 @@ export default function ChatBubble({
           >
             {copied ? "Copied!" : "Copy"}
           </button>
-        </div>
-      </div>
-    </div>
-  );
+         </div>
+
+         {/* Phase 14.4 — RAG citations */}
+         {!isUser && ragUsed && retrievedDocumentTitles && retrievedDocumentTitles.length > 0 && (
+           <div className="mt-2">
+             <button
+               type="button"
+               onClick={() => setShowSources((prev) => !prev)}
+               className="text-xs text-blue-300 underline"
+             >
+               Sources {showSources ? "▲" : "▼"}
+             </button>
+             {showSources && (
+               <ol className="mt-1 list-decimal list-outside pl-5 text-xs text-slate-400">
+                 {retrievedDocumentTitles.map((title, idx) => (
+                   <li key={idx}>
+                     <span>{title}</span>
+                     {sourcePaths && sourcePaths[idx] && (
+                       <span className="ml-1">({sourcePaths[idx]})</span>
+                     )}
+                   </li>
+                 ))}
+               </ol>
+             )}
+           </div>
+         )}
+
+       </div>
+     </div>
+   );
 }

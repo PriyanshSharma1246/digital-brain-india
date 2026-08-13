@@ -9,6 +9,7 @@ import {
   type CreateScheduleInput,
   type UpdateScheduleInput,
 } from "@/lib/workflow/scheduler";
+import { checkWorkflowAccess } from "@/lib/workflow/access";
 import { logError } from "@/lib/logger";
 
 export async function GET(req: Request) {
@@ -18,6 +19,10 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const id = url.pathname.split("/").slice(-2, -1)[0];
   if (!id) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     const schedule = await getSchedule(id);
@@ -35,6 +40,10 @@ export async function POST(req: Request) {
   const url = new URL(req.url);
   const id = url.pathname.split("/").slice(-2, -1)[0];
   if (!id) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     const body = (await req.json()) as Partial<CreateScheduleInput>;
@@ -61,6 +70,10 @@ export async function PUT(req: Request) {
   const id = url.pathname.split("/").slice(-2, -1)[0];
   if (!id) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
 
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+
   try {
     const body = (await req.json()) as UpdateScheduleInput;
     const schedule = await updateSchedule(id, body);
@@ -79,6 +92,10 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const id = url.pathname.split("/").slice(-2, -1)[0];
   if (!id) return NextResponse.json({ success: false, error: "Missing workflow id" }, { status: 400 });
+
+  const access = await checkWorkflowAccess(id, session.user.id);
+  if (access === "not-found") return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  if (access === "forbidden") return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
 
   try {
     await deleteSchedule(id);

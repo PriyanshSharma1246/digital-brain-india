@@ -32,6 +32,12 @@ export type ChatMessage = {
   usedConnectorIds?: string[];
   /** Phase 10 — all government data connector display names. */
   usedConnectorNames?: string[];
+  /** Phase 14.4 — titles of documents retrieved via RAG. */
+  retrievedDocumentTitles?: string[];
+  /** Phase 14.4 — source file paths for each retrieved document. */
+  sourcePaths?: string[];
+  /** Phase 14.4 — true when RAG was used for this response. */
+  ragUsed?: boolean;
 };
 
 export type Conversation = {

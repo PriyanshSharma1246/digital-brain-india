@@ -62,6 +62,10 @@ export default function ChatMessages({
               // Phase 10 — government data connector badges.
               usedConnectorIds={msg.usedConnectorIds}
               usedConnectorNames={msg.usedConnectorNames}
+              // Phase 14.4 — RAG citations.
+              retrievedDocumentTitles={msg.retrievedDocumentTitles}
+              sourcePaths={msg.sourcePaths}
+              ragUsed={msg.ragUsed}
             />
           ))}
 

@@ -117,6 +117,42 @@ export async function executeWorkflow(
       }
     }
 
+    // Phase 12.5 — run status must reflect node outcomes. A node returning
+    // success:false (e.g. AGENT / RAG / CONNECTOR failure) or an executor
+    // abort (cycle / hard limits) marks the run failed instead of recording
+    // a "completed" run next to failed node steps.
+    const failedNode = result.outputs.find((o) => !o.success);
+    const aborted = result.success === false;
+    const nodeFailure = failedNode?.error ?? "Workflow node failed";
+    const failed = aborted || failedNode !== undefined;
+
+    if (failed) {
+      const errorMessage = aborted
+        ? result.logs.find((l) => l.level === "error")?.message ?? "Workflow execution aborted"
+        : nodeFailure;
+
+      await prisma.workflowRun.update({
+        where: { id: run.id },
+        data: {
+          status: "failed",
+          finishedAt: new Date(),
+          input: input == null ? undefined : JSON.parse(JSON.stringify(input)),
+          output: finalOutput == null ? undefined : JSON.parse(JSON.stringify(finalOutput)),
+          tokensUsed: result.tokensUsed ?? 0,
+          executionTime: result.executionTimeMs,
+          error: errorMessage,
+        },
+      });
+
+      logError("Workflow run failed", {
+        workflowId,
+        runId: run.id,
+        version: versionNumber,
+        error: errorMessage,
+      });
+      return { runId: run.id, success: false, outputs: result.outputs, output: finalOutput, error: errorMessage };
+    }
+
     await prisma.workflowRun.update({
       where: { id: run.id },
       data: {

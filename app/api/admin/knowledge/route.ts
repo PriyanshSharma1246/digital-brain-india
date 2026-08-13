@@ -6,9 +6,10 @@ import {
   getKnowledgeAnalytics,
   getKnowledgeDashboardStats,
   getKnowledgeQualitySummary,
-  listKnowledgeDocuments,
+  listKnowledgeDocumentsAdvanced,
   safeReIndexMissingEmbeddings,
   safeReIngestKnowledgeBase,
+  KnowledgeDocumentSummary,
 } from "@/lib/knowledge/admin";
 import { logError } from "@/lib/logger";
 import { requireSession } from "@/lib/api/utils";
@@ -36,6 +37,16 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const search = sanitizePrompt(searchParams.get("search") ?? "");
     const view = searchParams.get("view");
+    // Pagination / sort params
+    const page = parseInt(searchParams.get("page") ?? "1", 10);
+    const limit = parseInt(searchParams.get("limit") ?? "15", 10);
+    const sortBy = (searchParams.get("sortBy") ?? "updatedAt") as keyof KnowledgeDocumentSummary;
+    const order = (searchParams.get("order") ?? "desc") as "asc" | "desc";
+    const filters: Record<string, string | undefined> = {};
+    for (const key of ["category", "state", "ministry", "sourceType", "uploadAfter", "uploadBefore"]) {
+      const val = searchParams.get(key);
+      if (val) filters[key as keyof typeof filters] = val;
+    }
 
     // GET /api/admin/knowledge?view=analytics -> analytics dashboard
     if (view === "analytics") {
@@ -49,12 +60,29 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, quality });
     }
 
-    const [stats, documents] = await Promise.all([
+    const [stats, list] = await Promise.all([
       getKnowledgeDashboardStats(),
-      listKnowledgeDocuments(search),
+      listKnowledgeDocumentsAdvanced({
+        search,
+        page,
+        limit,
+        sortBy,
+        order,
+        filters:
+          Object.keys(filters).length
+            ? {
+                category: filters.category,
+                state: filters.state,
+                ministry: filters.ministry,
+                sourceType: filters.sourceType,
+                uploadAfter: filters.uploadAfter,
+                uploadBefore: filters.uploadBefore,
+              }
+            : undefined,
+      }),
     ]);
 
-    return NextResponse.json({ success: true, stats, documents });
+    return NextResponse.json({ success: true, stats, ...list });
   } catch (error) {
     const userId = session?.user?.id ?? null;
     logError("Admin knowledge list failed", {

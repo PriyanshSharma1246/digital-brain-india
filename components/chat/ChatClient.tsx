@@ -458,8 +458,8 @@ export default function ChatClient({ user }: ChatClientProps) {
                     messageItem.id === assistantId
                       ? {
                           ...messageItem,
-                          usedToolId: payload.usedToolId ?? undefined,
-                          usedToolLabel: payload.usedToolLabel ?? undefined,
+                          usedToolId: payload.usedToolId,
+                          usedToolLabel: payload.usedToolLabel,
                         }
                       : messageItem
                   ),
@@ -467,48 +467,73 @@ export default function ChatClient({ user }: ChatClientProps) {
               );
             }
 
-            // Phase 8 — attach all participating agents and all tool usage
-            // across agents to the assistant message.
-            if (payload.agents && payload.agents.length > 0) {
-              updateMessages(
-                (prev) =>
-                  prev.map((messageItem) =>
-                    messageItem.id === assistantId
-                      ? {
-                          ...messageItem,
-                          agents: payload.agents,
-                          agentNames: payload.agentNames,
-                          agentIcons: payload.agentIcons,
-                          usedToolIds: payload.usedToolIds,
-                          usedToolLabels: payload.usedToolLabels,
-                          // Phase 10 — attach connector metadata.
-                          usedConnectorIds: payload.usedConnectorIds,
-                          usedConnectorNames: payload.usedConnectorNames,
-                        }
-                      : messageItem
-                  ),
-                currentId
-              );
-            }
+        // Phase 8 — attach all participating agents and all tool usage
+        // across agents to the assistant message.
+        if (payload.agents && payload.agents.length > 0) {
+          updateMessages(
+            (prev) =>
+              prev.map((messageItem) =>
+                messageItem.id === assistantId
+                  ? {
+                      ...messageItem,
+                      agents: payload.agents,
+                      agentNames: payload.agentNames,
+                      agentIcons: payload.agentIcons,
+                      usedToolIds: payload.usedToolIds,
+                      usedToolLabels: payload.usedToolLabels,
+                      // Phase 10 — attach connector metadata.
+                      usedConnectorIds: payload.usedConnectorIds,
+                      usedConnectorNames: payload.usedConnectorNames,
+                    }
+                  : messageItem
+              ),
+            currentId
+          );
+        }
 
-            // Phase 10 — attach connector metadata even when there are no
-            // participating agents (e.g. single-agent general queries).
-            if (payload.usedConnectorIds && payload.usedConnectorIds.length > 0) {
-              updateMessages(
-                (prev) =>
-                  prev.map((messageItem) =>
-                    messageItem.id === assistantId
-                      ? {
-                          ...messageItem,
-                          usedConnectorIds: payload.usedConnectorIds,
-                          usedConnectorNames: payload.usedConnectorNames,
-                        }
-                      : messageItem
-                  ),
-                currentId
-              );
-            }
+        // Phase 14.4 — attach RAG citation information to the assistant message.
+        if (
+          payload.retrievedDocumentTitles ||
+          payload.sourcePaths ||
+          typeof payload.ragUsed === "boolean"
+        ) {
+          updateMessages(
+            (prev) =>
+              prev.map((messageItem) =>
+                messageItem.id === assistantId
+                  ? {
+                      ...messageItem,
+                      ...(payload.retrievedDocumentTitles
+                        ? { retrievedDocumentTitles: payload.retrievedDocumentTitles }
+                        : {}),
+                      ...(payload.sourcePaths ? { sourcePaths: payload.sourcePaths } : {}),
+                      ...(typeof payload.ragUsed === "boolean"
+                        ? { ragUsed: payload.ragUsed }
+                        : {}),
+                    }
+                  : messageItem
+              ),
+            currentId
+          );
+        }
 
+        // Phase 10 — attach connector metadata even when there are no
+        // participating agents (e.g. single-agent general queries).
+        if (payload.usedConnectorIds && payload.usedConnectorIds.length > 0) {
+          updateMessages(
+            (prev) =>
+              prev.map((messageItem) =>
+                messageItem.id === assistantId
+                  ? {
+                      ...messageItem,
+                      usedConnectorIds: payload.usedConnectorIds,
+                      usedConnectorNames: payload.usedConnectorNames,
+                    }
+                  : messageItem
+              ),
+            currentId
+          );
+        }
             // When the server routed the query to a specialist agent, surface
             // it in the UI so the user can see which agent answered.
             if (payload.agent && payload.routed) {

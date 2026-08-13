@@ -109,28 +109,113 @@ export interface KnowledgeDocumentDetail {
  * Lists documents with their chunk counts, optionally filtered by
  * title / category / source path.
  */
-export async function listKnowledgeDocuments(search = ""): Promise<KnowledgeDocumentSummary[]> {
-  const where = search.trim()
-    ? {
-        OR: [
-          { title: { contains: search.trim(), mode: "insensitive" as const } },
-          { category: { contains: search.trim(), mode: "insensitive" as const } },
-          { sourcePath: { contains: search.trim(), mode: "insensitive" as const } },
-          { ministry: { contains: search.trim(), mode: "insensitive" as const } },
-          { state: { contains: search.trim(), mode: "insensitive" as const } },
-        ],
-      }
-    : {};
+/**
+ * Fetch a paginated list of knowledge documents with filtering, sorting
+ * and full-text search.  The implementation is intentionally lightweight
+ * and reuses the existing {@link prisma.knowledgeDocument} model.
+ *
+ * All query parameters are optional and type‑checked via a small helper
+ * function.  The params object mirrors the typical REST query schema:
+ *   - page:     1‑based page index (default 1)
+ *   - limit:    items per page (default 15, max 100)
+ *   - search:   free‑text search applied to title, category, path, etc.
+ *   - sortBy:   column to sort on (e.g. "updatedAt")
+ *   - order:    ascending or descending
+ *   - filters:  simple equality filters for category, state etc.
+ *
+ * The function returns an object containing the items array and a small
+ * pagination metadata section where the caller can compute next/prev
+ * links.
+ */
+export async function listKnowledgeDocumentsAdvanced(params: {
+  search?: string;
+  page?: number;
+  limit?: number;
+  sortBy?: keyof KnowledgeDocumentSummary;
+  order?: "asc" | "desc";
+  filters?: {
+    category?: string;
+    state?: string;
+    ministry?: string;
+    sourceType?: string;
+    uploadAfter?: string; // ISO date
+    uploadBefore?: string; // ISO date
+  };
+} = {}): Promise<{
+  items: KnowledgeDocumentSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}> {
+  const {
+    search = "",
+    page = 1,
+    limit = 15,
+    sortBy = "updatedAt",
+    order = "desc",
+    filters = {},
+  } = params;
 
-  const documents = await prisma.knowledgeDocument.findMany({
-    where,
-    orderBy: { updatedAt: "desc" },
-    include: {
-      _count: { select: { chunks: true } },
-    },
-  });
+  const validLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  const skip = Math.max(0, (page - 1) * validLimit);
+  const take = validLimit;
 
-  return documents.map((doc) => ({
+  const where: any = {};
+  if (search.trim()) {
+    const q = search.trim();
+    where.OR = [
+      { title: { contains: q, mode: "insensitive" as const } },
+      { category: { contains: q, mode: "insensitive" as const } },
+      { sourcePath: { contains: q, mode: "insensitive" as const } },
+      { ministry: { contains: q, mode: "insensitive" as const } },
+      { state: { contains: q, mode: "insensitive" as const } },
+    ];
+  }
+  if (filters.category) where.category = { equals: filters.category };
+  if (filters.state) where.state = { equals: filters.state };
+  if (filters.ministry) where.ministry = { equals: filters.ministry };
+  if (filters.sourceType) where.contentType = { equals: filters.sourceType };
+  if (filters.uploadAfter || filters.uploadBefore) {
+    where.ingestedAt = {};
+    if (filters.uploadAfter) where.ingestedAt.gte = new Date(filters.uploadAfter);
+    if (filters.uploadBefore) where.ingestedAt.lte = new Date(filters.uploadBefore);
+  }
+
+  const [docs, total] = await Promise.all([
+    prisma.knowledgeDocument.findMany({
+      where,
+      orderBy: { [sortBy]: order },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        subcategory: true,
+        state: true,
+        ministry: true,
+        language: true,
+        source: true,
+        sourceUrl: true,
+        publishedAt: true,
+        tags: true,
+        version: true,
+        checksum: true,
+        contentType: true,
+        sourcePath: true,
+        contentHash: true,
+        _count: { select: { chunks: true } },
+        createdAt: true,
+        updatedAt: true,
+        ingestedAt: true,
+      },
+      skip,
+      take,
+    }),
+    prisma.knowledgeDocument.count({ where }),
+  ]);
+
+  const items = docs.map((doc) => ({
     id: doc.id,
     title: doc.title,
     description: doc.description,
@@ -153,6 +238,8 @@ export async function listKnowledgeDocuments(search = ""): Promise<KnowledgeDocu
     updatedAt: doc.updatedAt,
     ingestedAt: doc.ingestedAt,
   }));
+  const hasMore = skip + take < total;
+  return { items, total, page, limit: validLimit, hasMore };
 }
 
 /** Returns dashboard aggregate stats (totals + last ingestion time). */
