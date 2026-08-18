@@ -4,7 +4,24 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Production deployment
 
-Set `DATABASE_URL`, `NEXTAUTH_SECRET`, and `NEXTAUTH_URL` in the deployment environment. Add `GEMINI_API_KEY` for AI and embeddings, plus the optional connector credentials documented below. Run `npx prisma migrate deploy`, then `npm run build` and `npm run start`. Probe `GET /api/health` after deployment; it returns `503` when required production configuration is missing.
+1. Copy the documented template: `cp .env.example .env.local` and fill in the
+   variables shown below. Secrets never go in source control (`.env*` is gitignored).
+2. Run `npx prisma migrate deploy`, then `npm run build` (emits a self-contained
+   standalone build under `.next/standalone`) and `npm run start`.
+
+**Health & readiness:** probe `GET /api/health` after deployment — it returns
+`200` when required production config is present **and** the database is
+reachable, and `503` otherwise. There are also `GET /api/health/ready`
+(readiness, includes a DB round-trip) and `GET /api/health/live` (liveness) for
+orchestrators / load balancers.
+
+**Scheduled workflows via cron:** an external scheduler (GitHub Actions, Vercel
+Cron, a cron job, …) can trigger due workflows by calling
+`POST /api/workflows/run-scheduled` with the header
+`Authorization: Bearer <CRON_SECRET>` (set `CRON_SECRET`). A signed-in admin can
+also trigger it directly from the UI.
+
+### Required Authentication Environment Variables
 
 First, run the development server:
 

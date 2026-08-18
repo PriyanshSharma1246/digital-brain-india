@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...but allow the documented template to be committed.
+!.env.example
 
 # vercel
 .vercel
@@ -43,3 +45,24 @@ next-env.d.ts
 /lib/generated/prisma
 
 /lib/generated/prisma
+
+# ── QA / dev scratch artifacts (not part of the app) ─────────────────────
+.qa-*
+*.pid
+FIX_SUMMARY.md
+aj-router*.log
+build_run.log
+build.log
+qa-dev.log
+qa-jest*.log
+qa-run1*.log
+qa-session-err.txt
+run_build.bat
+run_tsc.bat
+check_tsc.js
+tmp_tsc_out.txt
+scripts/qa_*
+scripts/test_agri_e2e.ts
+scripts/check_db.js
+scripts/make_session.js
+scripts/verify_fixes.js

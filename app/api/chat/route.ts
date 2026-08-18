@@ -26,6 +26,7 @@ import type { AgentExecutionContext, AgentResult } from "@/lib/planner";
 import { executeConnectors } from "@/lib/connectors/router";
 import type { ConnectorResult } from "@/lib/connectors/types";
 import { parseEnvNumber, createQuotaTracker, reserveGeminiCall, type QuotaTracker, getPacificDayKey } from "@/lib/ai/llm";
+import { isRateLimited } from "@/lib/rateLimit";
 
 /**
  * Extracts a human-readable error message from a thrown value.
@@ -84,6 +85,22 @@ async function loadRecentHistory(
 
 export async function POST(req: Request) {
   try {
+    // 0. Rate-limit chat requests per client IP (defensive; the endpoint is
+    // also authenticated, this guards against heavy automated usage).
+    const clientIp = (
+      req.headers.get("x-forwarded-for") ??
+      req.headers.get("x-real-ip") ??
+      "unknown"
+    )
+      .split(",")[0]
+      .trim();
+    if (isRateLimited(`chat:${clientIp}`, 60, 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many requests. Please slow down and try again." },
+        { status: 429 }
+      );
+    }
+
     // 1. Check API Key
     const apiKey = process.env.GEMINI_API_KEY;
 

@@ -1,8 +1,24 @@
 import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isRateLimited } from "@/lib/rateLimit";
 
 export async function POST(req: Request) {
+  // Rate-limit public registration per client IP.
+  const clientIp = (
+    req.headers.get("x-forwarded-for") ??
+    req.headers.get("x-real-ip") ??
+    "unknown"
+  )
+    .split(",")[0]
+    .trim();
+  if (isRateLimited(`register:${clientIp}`, 10, 60_000)) {
+    return NextResponse.json(
+      { success: false, error: "Too many registration attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
+
   try {
     const { name, email, password } = await req.json();
 
