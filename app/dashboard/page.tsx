@@ -11,28 +11,40 @@ const modules = [
     href: "/chat",
   },
   {
+    title: "Agriculture",
+    description: "Farming, irrigation, crop & weather intelligence",
+    icon: "🌾",
+    href: "/agriculture",
+  },
+  {
+    title: "Healthcare",
+    description: "Diseases, public health, schemes & emergency guidance",
+    icon: "🏥",
+    href: "/healthcare",
+  },
+  {
     title: "Education",
-    description: "AI Tutor & Learning",
+    description: "Career guidance, skills, courses & scholarships",
     icon: "📚",
     href: "/education",
   },
   {
-    title: "Healthcare",
-    description: "Medical AI Assistant",
-    icon: "🏥",
-    href: "/healthcare",
+    title: "Transport",
+    description: "Routes, public transport & road safety",
+    icon: "🚦",
+    href: "/transport",
+  },
+  {
+    title: "Energy",
+    description: "Electricity, renewables, EV & energy schemes",
+    icon: "⚡",
+    href: "/energy",
   },
   {
     title: "Government",
     description: "Government Services",
     icon: "🏛️",
     href: "/government",
-  },
-  {
-    title: "Agriculture",
-    description: "Farmer AI",
-    icon: "🌾",
-    href: "/agriculture",
   },
   {
     title: "Finance",
@@ -43,7 +55,7 @@ const modules = [
   {
     title: "Workflow Builder",
     description: "Visual AI workflow automation",
-    icon: "⚡",
+    icon: "⚙️",
     href: "/workflows/builder",
   },
 ];

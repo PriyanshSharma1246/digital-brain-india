@@ -25,6 +25,7 @@ import {
 import type { AgentExecutionContext, AgentResult } from "@/lib/planner";
 import { executeConnectors } from "@/lib/connectors/router";
 import type { ConnectorResult } from "@/lib/connectors/types";
+import { parseEnvNumber, createQuotaTracker, reserveGeminiCall, type QuotaTracker, getPacificDayKey } from "@/lib/ai/llm";
 
 /**
  * Extracts a human-readable error message from a thrown value.
@@ -94,7 +95,32 @@ export async function POST(req: Request) {
       );
     }
 
-    // Validate the API key format. Google AI Studio Gemini API keys start with
+    // 2. Configure quota tracker (dev budget 15/day, RPM 5/min, Pacific timezone)
+    const dailyBudget = parseEnvNumber("GEMINI_DAILY_BUDGET", 15, 1);
+    const rpmLimit = parseEnvNumber("GEMINI_RPM_LIMIT", 5, 1);
+    const quotaDeps = {
+      now: () => Date.now(),
+      getDayKey: (timestamp: number) => getPacificDayKey(timestamp),
+    };
+    const quotaTracker: QuotaTracker = createQuotaTracker(quotaDeps, dailyBudget, rpmLimit);
+
+// Build a fallback reply that includes the retrieved RAG chunks (citations)
+// so the user still gets useful information when Gemini quota is exhausted.
+function buildFallbackReply(retrievedChunks: RetrievedChunk[]): string {
+  if (retrievedChunks.length > 0) {
+    const chunksText = retrievedChunks
+      .slice(0, 3) // top 3 chunks
+      .map((chunk, i) => {
+        const citation = `[${i + 1}] Source: ${chunk.source} | ${chunk.documentTitle} (${chunk.category})`;
+        return `${citation}\n${chunk.content}`;
+      })
+      .join("\n\n---\n\n");
+    return `Gemini daily request budget exhausted. Showing available knowledge:\n\n${chunksText}\n\n---\n\nFor more information, please try again later when the quota resets.`;
+  }
+  return `Gemini daily request budget exhausted. Please try again later when the quota resets.`;
+}
+
+// Validate the API key format. Google AI Studio Gemini API keys start with
     // either "AIza" (legacy format, ~39 characters) or "AQ." (new format).
     if (!/^(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{10,})$/.test(apiKey)) {
       console.error(
@@ -254,7 +280,11 @@ export async function POST(req: Request) {
       usedToolLabel = successfulTools[0]?.metadata?.label ?? null;
     }
 
-    const multimodalPayload = buildMultimodalPrompt(prompt, imagePayload);
+    const multimodalPayload = buildMultimodalPrompt(
+      prompt,
+      imagePayload,
+      incomingMessage,
+    );
     const encoder = new TextEncoder();
     let generator: AsyncGenerator<GenerateContentResponse> | null = null;
     let finalReply = "";
@@ -262,7 +292,16 @@ export async function POST(req: Request) {
 
     const stream = new ReadableStream({
       async start(controller) {
+        let quotaDenied = false;
+
         async function createGenerator(model: string) {
+          // Reserve quota immediately before the outbound Gemini request.
+          // If the development budget or RPM limit is exhausted, never call Gemini.
+          if (!reserveGeminiCall("chat")) {
+            quotaDenied = true;
+            return null;
+          }
+
           return ai.models.generateContentStream({
             model,
             contents: [
@@ -295,6 +334,100 @@ export async function POST(req: Request) {
               `Model "${model}" failed, attempting next model...\n${initErrorDetails}`
             );
           }
+        }
+
+        if (quotaDenied) {
+          finalReply = buildFallbackReply(retrievedChunks);
+          controller.enqueue(
+            encoder.encode(
+              JSON.stringify({ type: "chunk", text: finalReply }) + "\n"
+            )
+          );
+
+          try {
+            await prisma.chat.create({
+              data: {
+                message: encodedMessage,
+                reply: finalReply,
+                userId: session.user.id,
+              },
+            });
+
+            try {
+              await addMessage(
+                session.user.id,
+                conversation,
+                "user",
+                incomingMessage || "[Image attached]"
+              );
+              await addMessage(
+                session.user.id,
+                conversation,
+                "assistant",
+                finalReply
+              );
+            } catch (historyError) {
+              logError("Failed to persist conversation messages", {
+                userId: session.user.id,
+                conversationId: conversation,
+                error:
+                  historyError instanceof Error
+                    ? historyError.message
+                    : String(historyError),
+              });
+            }
+          } catch (persistError) {
+            logError("Failed to persist quota fallback chat", {
+              userId: session.user.id,
+              conversationId: conversation,
+              error:
+                persistError instanceof Error
+                  ? persistError.message
+                  : String(persistError),
+            });
+          }
+
+          const participatingAgents = plan.agents.map((task) => task.agentId);
+          const agentNames = plan.agents.map((task) => task.agentName);
+          const agentIcons = plan.agents.map((task) => task.agentIcon);
+          const usedToolIds = agentResults
+            .filter((result) => result.usedToolId)
+            .map((result) => result.usedToolId as string);
+          const usedToolLabels = agentResults
+            .filter((result) => result.toolResult?.metadata?.label)
+            .map((result) => result.toolResult!.metadata!.label as string);
+
+          const usedConnectorIds = synthesizerOutput.usedConnectorIds;
+          const usedConnectorNames = synthesizerOutput.usedConnectorNames;
+
+          controller.enqueue(
+            encoder.encode(
+              JSON.stringify({
+                type: "done",
+                reply: finalReply,
+                conversationId: conversation,
+                retrievedDocumentTitles:
+                  synthesizerOutput.retrievedDocumentTitles,
+                sourcePaths: synthesizerOutput.sourcePaths,
+                ragUsed,
+                agent: participatingAgents[0] ?? "general",
+                agentName: agentNames[0] ?? "General Assistant",
+                agentIcon: agentIcons[0] ?? "🤖",
+                routed: !plan.isGeneralOnly,
+                agents: participatingAgents,
+                agentNames,
+                agentIcons,
+                usedToolId,
+                usedToolLabel,
+                usedToolIds,
+                usedToolLabels,
+                usedConnectorIds,
+                usedConnectorNames,
+              }) + "\n"
+            )
+          );
+          controller.close();
+          return;
         }
 
         if (!generator) {

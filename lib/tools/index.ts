@@ -2,17 +2,11 @@ import { registerTools } from "./registry";
 import { calculatorTool } from "./calculator";
 import { dateTimeTool } from "./dateTime";
 import { liveSearchTool } from "./liveSearch";
-
-/**
- * Phase 7 — Tool registration point.
- *
- * Every new tool requires exactly two steps:
- *   1. Implement the `Tool` interface in `lib/tools/<name>.ts`.
- *   2. Import it here and add it to `ALL_TOOLS`.
- *
- * No other file needs to change. The registry auto-exposes the tool to the
- * router, prompt builder, and UI.
- */
+import { agricultureTool } from "./agriculture";
+import { healthcareTool } from "./healthcare";
+import { educationTool } from "./education";
+import { transportTool } from "./transport";
+import { energyTool } from "./energy";
 
 export type { Tool, ToolResult, ToolMetadata, ToolFailure } from "./types";
 export {
@@ -32,9 +26,28 @@ export type {
 export { calculatorTool } from "./calculator";
 export { dateTimeTool } from "./dateTime";
 export { liveSearchTool } from "./liveSearch";
+export { agricultureTool } from "./agriculture";
+export { healthcareTool } from "./healthcare";
+export { educationTool } from "./education";
+export { transportTool } from "./transport";
+export { energyTool } from "./energy";
 
-/** All tools available to the chat pipeline. */
-export const ALL_TOOLS = [calculatorTool, dateTimeTool, liveSearchTool];
+/**
+ * All tools available to the chat pipeline.
+ *
+ * Order matters: the router executes the FIRST tool whose `canHandle` matches.
+ * Domain-specific tools take priority over the generic live-search tool.
+ */
+export const ALL_TOOLS = [
+  calculatorTool,
+  dateTimeTool,
+  agricultureTool,
+  healthcareTool,
+  educationTool,
+  transportTool,
+  energyTool,
+  liveSearchTool,
+];
 
 /** Registers every built-in tool. Idempotent — safe to call repeatedly. */
 export function initializeTools(): void {

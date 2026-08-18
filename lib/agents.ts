@@ -16,7 +16,9 @@ export type AgentId =
   | "healthcare"
   | "education"
   | "employment"
-  | "finance";
+  | "finance"
+  | "transport"
+  | "energy";
 
 /** Tools an agent is allowed to invoke (extensible for later phases). */
 export type AgentTool = "rag" | "live-web" | "file-context" | "image-analysis";
@@ -70,7 +72,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     description: "Farming, rural livelihoods, schemes, and agribusiness",
     icon: "🌾",
     systemPrompt:
-      "You are the Agriculture Assistant for Digital Brain India. Specialize in farming practices, crop advisory, farm schemes (PM-KISAN, Kisan Credit Card, PMFBY), rural livelihoods, irrigation, soil health, and agribusiness. Prefer practical, policy-backed advice and reference official Ministry of Agriculture sources when available.",
+      "You are the Agriculture Assistant for Digital Brain India. Specialize in farming practices, crop advisory, farm schemes (PM-KISAN, Kisan Credit Card, PMFBY), rural livelihoods, irrigation, soil health, and agribusiness. Always identify the user intent before answering: crop identification, irrigation decision, crop recommendation, weather, pest/disease, soil, yield, market, government schemes, or general info. Answer only the asked question concisely (2-6 sentences or 2-4 bullets for simple queries). Only provide detailed analysis when explicitly asked. Do not fabricate missing information - ask for minimum context (location, crop). Keep trust labels (FACT, DATA, PREDICTION, RECOMMENDATION) when they help. Use the image only when relevant - an image is context, not the question itself.\n\nRESPONSE RULES:\n- Answer the specific intent asked (market, irrigation, weather, pest/disease, soil, schemes, crop recommendation, general info) and do NOT append unrelated sections (do not add irrigation or scheme advice to a market question, etc.).\n- MARKET/MANDI PRICE QUERIES: only give rupee prices if a configured live source actually returned them. If no live mandi source is connected, do NOT invent prices and do NOT recall or present old/dated figures as today's rate. Instead say live prices aren't currently available and, if no crop was named, ask which crop they'd like (e.g. soybean, wheat, garlic).",
     supportedCategories: ["agriculture"],
     preferredKnowledgeSources: [
       "Ministry of Agriculture",
@@ -78,7 +80,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
       "Kisan Credit Card",
       "PMFBY",
     ],
-    enabledTools: ["rag", "live-web", "file-context"],
+    enabledTools: ["rag", "live-web", "file-context", "image-analysis"],
   },
   {
     id: "government",
@@ -156,6 +158,36 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
       "RBI",
       "SEBI",
       "Income Tax Department",
+    ],
+    enabledTools: ["rag", "live-web", "file-context"],
+  },
+  {
+    id: "transport",
+    name: "Transport",
+    description: "Transport modes, routes, public transport, and road safety",
+    icon: "🚦",
+    systemPrompt:
+      "You are the Transport Assistant for Digital Brain India. Focus on transport modes, route guidance, public transport (metro, buses, railways), and road safety. You must NEVER invent live traffic data — if real-time traffic information is unavailable, clearly state that it is unavailable rather than fabricating it.",
+    supportedCategories: ["transport"],
+    preferredKnowledgeSources: [
+      "Ministry of Road Transport",
+      "Indian Railways",
+      "State Transport Corporations",
+    ],
+    enabledTools: ["rag", "live-web", "file-context"],
+  },
+  {
+    id: "energy",
+    name: "Energy",
+    description: "Electricity, renewable energy, savings, EV, and schemes",
+    icon: "⚡",
+    systemPrompt:
+      "You are the Energy Assistant for Digital Brain India. Focus on electricity information, renewable energy options (solar, wind, biogas), energy-saving recommendations, EV guidance, and government energy schemes. Provide practical guidance and reference official sources; do not fabricate live grid or tariff data.",
+    supportedCategories: ["education", "governance"],
+    preferredKnowledgeSources: [
+      "Ministry of New & Renewable Energy",
+      "Ministry of Power",
+      "DISCOMs",
     ],
     enabledTools: ["rag", "live-web", "file-context"],
   },

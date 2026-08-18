@@ -15,9 +15,9 @@ export type ChatMessage = {
   /** true when the bubble represents a failed request */
   isError?: boolean;
   /** Phase 7 — tool id used to answer this message (e.g. "calculator"). */
-  usedToolId?: string;
+  usedToolId?: string | null;
   /** Phase 7 — human-readable tool label for the UI (e.g. "🧮 Calculator"). */
-  usedToolLabel?: string;
+  usedToolLabel?: string | null;
   /** Phase 8 — all agents that participated in answering this message. */
   agents?: string[];
   /** Phase 8 — display names of participating agents. */

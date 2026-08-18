@@ -19,6 +19,8 @@ const AGENT_CONNECTOR_MAP: Record<AgentId, string> = {
   education: "data-gov",
   employment: "employment",
   finance: "data-gov",
+  transport: "data-gov",
+  energy: "data-gov",
 };
 
 /** Query keywords that always trigger the weather connector. */

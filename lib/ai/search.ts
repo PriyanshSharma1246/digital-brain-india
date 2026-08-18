@@ -3,6 +3,70 @@ import { prisma } from "@/lib/prisma";
 import { getEmbeddingProvider } from "./embeddings";
 import { logError } from "@/lib/logger";
 import type { SearchFilters } from "@/lib/knowledge/types";
+import { createHash } from "node:crypto";
+
+// ---------------------------------------------------------------------------
+// Retrieval cache
+//
+// Repeated identical retrieval requests (same query + filters) are served from
+// cache so they do NOT re-embed or re-scan the corpus. The cached value holds
+// the exact chunk set, so citations and source attribution are preserved. This
+// is safe because chunks are immutable knowledge rows; only a re-ingestion can
+// change them, after which a full cache clear can be issued (see clearRetrievalCache).
+// ---------------------------------------------------------------------------
+const RETRIEVAL_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const RETRIEVAL_CACHE_LIMIT = 300;
+const retrievalCache = new Map<string, { value: RetrieveResult; expiresAt: number }>();
+
+/** Deterministic cache key derived from the query and the filter options. */
+function retrievalCacheKey(query: string, options: RetrieveOptions): string {
+  const { topK, ...filters } = options;
+  const canonical = JSON.stringify({
+    query,
+    topK,
+    filters: sortObject(filters),
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/** Stable JSON for filter objects regardless of key insertion order. */
+function sortObject(input: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(input).sort()) {
+    const value = input[key];
+    out[key] = Array.isArray(value) ? [...(value as unknown[])].sort() : value;
+  }
+  return out;
+}
+
+/** Clears the retrieval cache (exposed for admin/tests; call after re-ingestion). */
+export function clearRetrievalCache(): void {
+  retrievalCache.clear();
+}
+
+function getCachedRetrieval(key: string): RetrieveResult | undefined {
+  const entry = retrievalCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    retrievalCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function setCachedRetrieval(key: string, value: RetrieveResult): void {
+  // Opportunistic expiry sweep keeps the map bounded.
+  for (const k of retrievalCache.keys()) {
+    if (Date.now() > (retrievalCache.get(k) as { expiresAt: number }).expiresAt) {
+      retrievalCache.delete(k);
+    }
+  }
+  retrievalCache.set(key, { value, expiresAt: Date.now() + RETRIEVAL_TTL_MS });
+  if (retrievalCache.size > RETRIEVAL_CACHE_LIMIT) {
+    const oldest = retrievalCache.keys().next().value;
+    if (oldest !== undefined) retrievalCache.delete(oldest);
+  }
+}
 
 /**
  * Search infrastructure for the RAG pipeline.
@@ -294,6 +358,24 @@ export async function retrieveChunks(
 ): Promise<RetrieveResult> {
   const started = performance.now();
 
+  // Serve repeated identical retrievals from cache: this skips the embedding
+  // call AND the corpus scan entirely, so citations/attribution are preserved
+  // without spending additional Gemini or database work.
+  const cacheKey = retrievalCacheKey(query, options);
+  const cached = getCachedRetrieval(cacheKey);
+  if (cached) {
+    // Keep analytics events flowing so the SearchEvent series remains intact.
+    await recordSearchEvent({
+      query,
+      filters: options,
+      resultCount: cached.chunks.length,
+      usedEmbeddings: cached.usedEmbeddings,
+      latencyMs: cached.latencyMs,
+      success: true,
+    }).catch(() => undefined);
+    return { chunks: cached.chunks, usedEmbeddings: cached.usedEmbeddings, latencyMs: 0 };
+  }
+
   try {
     const provider = getEmbeddingProvider();
     const queryEmbedding = await provider.generateEmbedding(query);
@@ -324,7 +406,9 @@ export async function retrieveChunks(
       success: true,
     }).catch(() => undefined);
 
-    return { chunks, usedEmbeddings, latencyMs };
+    const result: RetrieveResult = { chunks, usedEmbeddings, latencyMs };
+    setCachedRetrieval(cacheKey, result);
+    return result;
   } catch (error) {
     logError("Knowledge search failed", {
       query,

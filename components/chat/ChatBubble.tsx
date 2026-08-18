@@ -14,9 +14,9 @@ type ChatBubbleProps = {
   /** renders the bubble in a red "failed" style */
   isError?: boolean;
   /** Phase 7 — tool id used to answer (e.g. "calculator"). */
-  usedToolId?: string;
+  usedToolId?: string | null;
   /** Phase 7 — human-readable tool label (e.g. "🧮 Calculator"). */
-  usedToolLabel?: string;
+  usedToolLabel?: string | null;
   /** Phase 8 — all agents that participated in answering this message. */
   agents?: string[];
   /** Phase 8 — display names of participating agents. */

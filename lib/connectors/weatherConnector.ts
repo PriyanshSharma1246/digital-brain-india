@@ -272,6 +272,94 @@ export const weatherConnector: DataConnector = {
   },
 };
 
+/** Structured live weather snapshot for a location (used by Agriculture domain). */
+export interface StructuredWeather {
+  location: string;
+  current?: {
+    tempC?: number;
+    condition?: string;
+    humidityPct?: number;
+    windKmh?: number;
+  };
+  forecast?: Array<{
+    date: string;
+    highC?: number;
+    lowC?: number;
+    rainMm?: number;
+    condition?: string;
+  }>;
+  source: string;
+  live: boolean;
+}
+
+/**
+ * Resolves a location and returns structured live weather data (Open-Meteo /
+ * IMD). Returns `null` (never fabricated data) when the location cannot be
+ * resolved or the live source fails. Reuses the same geocoding + forecast
+ * requests as `liveSearch` so behaviour stays consistent.
+ */
+export async function getStructuredWeather(query: string): Promise<StructuredWeather | null> {
+  try {
+    const city = resolveCity(query);
+    const geo = await httpJson<GeocodeResult>({
+      url: "https://geocoding-api.open-meteo.com/v1/search",
+      query: { name: city, count: 1, language: "en", format: "json" },
+      cacheTtlSeconds: 3600,
+      connectorId: "weather",
+      rateLimitKey: "weather-geo",
+      rateLimit: { capacity: 5, refillRate: 1, timeoutMs: 8000 },
+    });
+
+    const place = (geo?.results ?? []).find(
+      (result) => typeof result.latitude === "number" && typeof result.longitude === "number"
+    );
+    if (!place) return null;
+
+    const forecast = await httpJson<ForecastResult>({
+      url: "https://api.open-meteo.com/v1/forecast",
+      query: {
+        latitude: place.latitude,
+        longitude: place.longitude,
+        current: "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum",
+        timezone: "auto",
+        forecast_days: 3,
+      },
+      cacheTtlSeconds: 600,
+      connectorId: "weather",
+      rateLimitKey: "weather-forecast",
+      rateLimit: { capacity: 10, refillRate: 2, timeoutMs: 8000 },
+    });
+
+    const cityName = place.name ?? city;
+    const cur = forecast.current;
+
+    return {
+      location: cityName,
+      current: cur
+        ? {
+            tempC: cur.temperature_2m,
+            condition: weatherCodeLabel(cur.weather_code),
+            humidityPct: cur.relative_humidity_2m,
+            windKmh: cur.wind_speed_10m,
+          }
+        : undefined,
+      forecast: forecast.daily?.time?.map((day, index) => ({
+        date: day,
+        highC: forecast.daily?.temperature_2m_max?.[index],
+        lowC: forecast.daily?.temperature_2m_min?.[index],
+        rainMm: forecast.daily?.precipitation_sum?.[index],
+        condition: weatherCodeLabel(forecast.daily?.weather_code?.[index]),
+      })),
+      source: "Open-Meteo (IMD weather data)",
+      live: true,
+    };
+  } catch {
+    // Never fabricate live weather — report unavailability instead.
+    return null;
+  }
+}
+
 export default weatherConnector;
 
 
