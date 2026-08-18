@@ -5,6 +5,7 @@ import {
   createIngestionJob,
   getJob,
   listJobs,
+  processJob,
   retryFailedDocuments,
 } from "@/lib/knowledge/jobs";
 import { logError } from "@/lib/logger";
@@ -64,6 +65,13 @@ export async function POST(req: Request) {
     if (action === "retry" && id) {
       const retried = await retryFailedDocuments(id);
       return NextResponse.json({ success: true, retried });
+    }
+
+    // POST /api/admin/knowledge/jobs?action=process&id=... -> process a queued job
+    if (action === "process" && id) {
+      await processJob(id);
+      const job = await getJob(id);
+      return NextResponse.json({ success: true, job });
     }
 
     // POST /api/admin/knowledge/jobs -> create a new ingestion job

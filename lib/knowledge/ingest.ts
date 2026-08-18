@@ -21,6 +21,12 @@ import { logError, logEvent } from "@/lib/logger";
  *     (re-ingested) and a DocumentVersion snapshot is created.
  *   - `checksum` is unique, enabling cross-path duplicate detection.
  *
+ * Upload-queue stubs (Phase 14.5): documents pre-created by the upload queue
+ * (lib/knowledge/upload.ts) carry a real checksum but empty `content`. When the
+ * queue processor ingests them, a matching checksum with empty content is
+ * treated as a write (not a skip) so the document actually gets its content,
+ * chunks and embeddings.
+ *
  * Embeddings:
  *   - Chunks are embedded in batches using the active EmbeddingProvider.
  *   - If the provider is unavailable (no API key) or a batch fails, the
@@ -81,12 +87,20 @@ export async function ingestParsedDocument(
     // 1. Check for an existing document by source path (legacy dedupe).
     const existing = await prisma.knowledgeDocument.findUnique({
       where: { sourcePath: sourcePath ?? undefined },
-      select: { id: true, checksum: true, contentHash: true },
+      select: { id: true, checksum: true, contentHash: true, content: true },
     });
 
     if (existing) {
       if (existing.checksum === checksum || existing.contentHash === checksum) {
-        return "skipped";
+        // An identical checksum normally means the content is unchanged, so we
+        // skip. EXCEPT for documents pre-created by the upload queue
+        // (lib/knowledge/upload.ts): those rows are inserted as stubs with
+        // `content = ""`. They must be filled in when the queue processor runs,
+        // so a matching-checksum stub is treated as a real write.
+        const isQueueStub = (existing.content ?? "").trim().length === 0;
+        if (!isQueueStub) {
+          return "skipped";
+        }
       }
       await replaceDocument(existing.id, parsed, checksum);
       return "updated";

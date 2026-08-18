@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { prisma } from "@/lib/prisma";
 import { ingestParsedDocument } from "./ingest";
 import { loadKnowledgeFromDirectory } from "./loader";
+import { extractTextFromBuffer } from "@/lib/fileProcessing";
 import { logEvent } from "@/lib/logger";
-import type { KnowledgeContentType, ParsedDocument } from "./types";
+import type { KnowledgeCategory, KnowledgeContentType, ParsedDocument } from "./types";
 
 /**
  * Background ingestion job service (Phase 9).
@@ -201,6 +203,120 @@ export async function processBulkJob(jobId: string, rootDir: string): Promise<vo
 /** Processes a re-ingest job (re-scan the corpus directory). */
 export async function processReingestJob(jobId: string, rootDir: string): Promise<void> {
   await processBulkJob(jobId, rootDir);
+}
+
+/** Processes an upload ingestion job by reading persisted files and ingesting them. */
+export async function processUploadJob(jobId: string): Promise<void> {
+  await startJob(jobId);
+  await addJobLog(jobId, "info", "Starting upload ingestion");
+
+  try {
+    const job = await prisma.ingestionJob.findUnique({
+      where: { id: jobId },
+      include: {
+        documents: {
+          include: { document: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+
+    if (!job) {
+      throw new Error(`Job ${jobId} not found`);
+    }
+
+    for (const item of job.documents) {
+      if (item.status !== "pending") continue;
+
+      const doc = item.document;
+      await updateJobItemStatus(jobId, doc.id, "processing");
+
+      try {
+        if (!doc.sourcePath) {
+          throw new Error(`Document ${doc.id} has no source path`);
+        }
+
+        const buffer = await readFile(doc.sourcePath);
+        const contentType = (doc.contentType as KnowledgeContentType) ?? "markdown";
+
+        let extractedText: string;
+        if (contentType === "pdf" || contentType === "docx") {
+          extractedText = await extractTextFromBuffer(buffer, doc.title, contentType);
+        } else {
+          extractedText = buffer.toString("utf-8");
+        }
+
+        const parsed: ParsedDocument = {
+          path: doc.sourcePath,
+          fileName: doc.title,
+          rawContent: extractedText,
+          metadata: {
+            title: doc.title,
+            category: (doc.category as KnowledgeCategory) || "governance",
+            language: "en",
+            source: doc.source ?? "User upload",
+            tags: doc.tags ?? [],
+          },
+          content: extractedText,
+          contentType,
+        };
+
+        const outcome = await ingestParsedDocument(parsed);
+        await updateJobItemStatus(jobId, doc.id, outcome === "failed" ? "failed" : "completed");
+        await updateJobProgress(jobId, {
+          processed: 1,
+          succeeded: outcome === "created" || outcome === "updated" ? 1 : 0,
+          failed: outcome === "failed" ? 1 : 0,
+        });
+        await addJobLog(
+          jobId,
+          outcome === "failed" ? "error" : "info",
+          `${doc.title}: ${outcome}`,
+          doc.id
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        await updateJobItemStatus(jobId, doc.id, "failed", message);
+        await updateJobProgress(jobId, { processed: 1, failed: 1 });
+        await addJobLog(jobId, "error", `Failed to process ${doc.title}: ${message}`, doc.id);
+      }
+    }
+
+    await completeJob(jobId);
+    await addJobLog(jobId, "info", "Upload ingestion completed");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await failJob(jobId, message);
+    await addJobLog(jobId, "error", `Upload ingestion failed: ${message}`);
+  }
+}
+
+/** Dispatches a job to the correct processor based on its type. */
+export async function processJob(jobId: string): Promise<void> {
+  const job = await prisma.ingestionJob.findUnique({
+    where: { id: jobId },
+    select: { id: true, type: true, status: true },
+  });
+
+  if (!job) {
+    throw new Error(`Job ${jobId} not found`);
+  }
+
+  if (job.status === "running") {
+    throw new Error(`Job ${jobId} is already running`);
+  }
+
+  switch (job.type) {
+    case "upload":
+      await processUploadJob(jobId);
+      break;
+    case "bulk":
+    case "reingest":
+      await processBulkJob(jobId, process.cwd() + "/knowledge");
+      break;
+    default:
+      throw new Error(`Unsupported job type: ${job.type}`);
+  }
 }
 
 /** Processes a single-document re-index job. */

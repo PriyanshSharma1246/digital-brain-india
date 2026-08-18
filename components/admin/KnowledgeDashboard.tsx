@@ -61,6 +61,12 @@ interface VersionDetail {
   createdAt: string;
 }
 
+interface KnowledgeDocumentSummary {
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface DocumentDetail extends DocumentSummary {
   content: string;
   chunks: ChunkDetail[];
@@ -96,6 +102,8 @@ interface JobSummary {
   createdAt: string;
   completedAt: string | null;
   _count: { documents: number; logs: number };
+}
+
 interface KnowledgeDashboardProps {
   user: {
     id: string;
@@ -116,8 +124,6 @@ function buildQuery(params: Record<string, any>): string {
   }
   return qs.toString();
 }
-  };
-};
 
 /* ---------------------------------------------------------------------------
  * Small formatting helpers
@@ -158,6 +164,18 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Document filter state (list pagination, sorting, filters)
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [sortBy, setSortBy] = useState<keyof KnowledgeDocumentSummary>("updatedAt");
+  const [order, setOrder] = useState<"asc" | "desc">("desc");
+  const [category, setCategory] = useState<string | undefined>(undefined);
+  const [stateFilter, setStateFilter] = useState<string | undefined>(undefined);
+  const [ministry, setMinistry] = useState<string | undefined>(undefined);
+  const [sourceType, setSourceType] = useState<string | undefined>(undefined);
+  const [uploadAfter, setUploadAfter] = useState<string | undefined>(undefined);
+  const [uploadBefore, setUploadBefore] = useState<string | undefined>(undefined);
+
   // Analytics state
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -165,6 +183,7 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
   // Jobs state
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
+  const [processingJobId, setProcessingJobId] = useState<string | null>(null);
 
   // Detail drawer state
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -401,6 +420,30 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
     void loadDashboard();
     void loadJobs();
     void loadAnalytics();
+  }
+
+  /** Processes a queued ingestion job. */
+  async function handleProcessJob(jobId: string) {
+    setProcessingJobId(jobId);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/knowledge/jobs?action=process&id=${encodeURIComponent(jobId)}`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Processing failed");
+      }
+      setNotice("Job processing complete.");
+      await loadDashboard();
+      await loadJobs();
+      await loadAnalytics();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Processing failed");
+    } finally {
+      setProcessingJobId(null);
+    }
   }
 
   /** Client-side safety net over the server search (search is already filtered server-side). */
@@ -655,19 +698,20 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
                 <th className="px-3 py-2 text-right">Failed</th>
                 <th className="px-3 py-2">Created</th>
                 <th className="px-3 py-2">Error</th>
+                <th className="px-3 py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {jobsLoading ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={8} className="px-3 py-4 text-center text-slate-400">
                     Loading jobs…
                   </td>
                 </tr>
               ) : null}
               {!jobsLoading && jobs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={8} className="px-3 py-4 text-center text-slate-400">
                     No ingestion jobs yet.
                   </td>
                 </tr>
@@ -699,6 +743,17 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
                       </td>
                       <td className="max-w-xs truncate px-3 py-2 text-xs text-red-400">
                         {job.error ?? "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {(job.status === "queued" || job.status === "failed") && job.type === "upload" ? (
+                          <Button
+                            size="sm"
+                            onClick={() => void handleProcessJob(job.id)}
+                            disabled={processingJobId === job.id}
+                          >
+                            {processingJobId === job.id ? "Processing…" : "▶ Process"}
+                          </Button>
+                        ) : null}
                       </td>
                     </tr>
                   ))
@@ -819,24 +874,7 @@ export default function KnowledgeDashboard({ user }: KnowledgeDashboardProps) {
 
       {/* Document detail drawer */}
       {selectedId ? (
-          <hr className="my-4 border-slate-700" />
-          {/* Pagination Controls */}
-          <div className="flex justify-between items-center mt-4">
-            <button
-              className="px-3 py-1 bg-slate-700 text-slate-200 rounded"
-              disabled={page <= 1}
-              onClick={() => { setPage(page - 1); loadDashboard(); }}
-            >
-              Previous
-            </button>
-            <span className="text-sm">Page {page}</span>
-            <button
-              className="px-3 py-1 bg-slate-700 text-slate-200 rounded"
-              onClick={() => { setPage(page + 1); loadDashboard(); }}
-            >
-              Next
-            </button>
-          </div>
+        <Card className="relative border-slate-700">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <CardTitle>{detail?.title ?? "Loading…"}</CardTitle>
